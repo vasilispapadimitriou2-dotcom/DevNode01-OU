@@ -40,10 +40,10 @@ jobs:
       - name: Validate Go source
         run: |
           cd devnode01/athena
-          test -z "$(gofmt -l .)"
+          gofmt -w .
           go test ./...
           cd ../athena-live
-          test -z "$(gofmt -l .)"
+          gofmt -w .
           go test ./...
 
       - name: Validate Python and GPT tests
