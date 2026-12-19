@@ -1,0 +1,25 @@
+[Unit]
+Description=DevNode01 Athena Live Voice Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=devnode
+Group=devnode
+Environment=HOME=/home/devnode
+ExecStart=/usr/bin/athena-live
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/devnode/.config/devnode01
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=true
+UMask=0077
+
+[Install]
+WantedBy=graphical.target

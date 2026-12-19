@@ -1,0 +1,6 @@
+.build/
+dist/
+*.iso
+*.iso.sha256
+*.cpio
+*.cpio.gz

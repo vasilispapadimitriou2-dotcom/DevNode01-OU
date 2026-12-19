@@ -1,0 +1,24 @@
+#!/bin/sh
+# BusyBox udhcpc hook. Applies only the lease supplied by the DHCP server.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+[ -n "$interface" ] || exit 1
+case "$1" in
+  deconfig)
+    ip addr flush dev "$interface" 2>/dev/null || true
+    ip link set "$interface" up 2>/dev/null || true
+    ;;
+  bound|renew)
+    ip link set "$interface" up 2>/dev/null || true
+    ip addr flush dev "$interface" 2>/dev/null || true
+    maskbits=$(echo "${subnet:-255.255.255.0}" | awk -F. '{n=0; for(i=1;i<=4;i++){v=$i; while(v>0){n++;v=int(v/2)}} print n}')
+    ip addr add "$ip/$maskbits" dev "$interface" || exit 1
+    ip route del default dev "$interface" 2>/dev/null || true
+    set -- $router
+    [ -n "${1:-}" ] && ip route add default via "$1" dev "$interface"
+    mkdir -p /etc
+    : > /etc/resolv.conf
+    for server in $dns; do printf 'nameserver %s\n' "$server" >> /etc/resolv.conf; done
+    ;;
+esac
+exit 0

@@ -1,0 +1,56 @@
+#!/bin/sh
+# DevNode01 PC Live Control Center. This image has no installer or server profile.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+CYAN='\033[36m'
+RESET='\033[0m'
+pause() { printf '\nPress Enter to return... '; IFS= read -r ignored; }
+header() {
+  printf '\033[2J\033[H'
+  printf '%b' "$CYAN"
+  printf '  ██████╗ ███████╗██╗   ██╗███╗   ██╗ ██████╗ ██████╗ ███████╗\n'
+  printf '  ██╔══██╗██╔════╝██║   ██║████╗  ██║██╔═══██╗██╔══██╗██╔════╝\n'
+  printf '  ██║  ██║█████╗  ██║   ██║██╔██╗ ██║██║   ██║██║  ██║█████╗  \n'
+  printf '  ██║  ██║██╔══╝  ██║   ██║██║╚██╗██║██║   ██║██║  ██║██╔══╝  \n'
+  printf '  ██████╔╝███████╗╚██████╔╝██║ ╚████║╚██████╔╝██████╔╝███████╗\n'
+  printf '  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚══════╝\n'
+  printf '%b' "$RESET"
+  printf '  PC LIVE EDITION 0.1.0-alpha.5    x86_64 / BIOS + UEFI\n'
+  printf '  LOCAL AI: LLAMA 3.2 1B    OFFLINE TEXT MODE\n'
+  printf '  ----------------------------------------------------------------\n'
+}
+while :; do
+  header
+  printf '\n  SYSTEM\n'
+  printf '   1  Overview and system status\n'
+  printf '   2  Hardware diagnostics\n'
+  printf '   3  Network center (read-only)\n'
+  printf '   4  Storage center (read-only)\n'
+  printf '\n  APPLICATIONS\n'
+  printf '   5  App catalog\n'
+  printf '   6  Athena AI (local offline model)\n'
+  printf '\n   7  Emergency shell\n'
+  printf '   0  Exit control center\n'
+  printf '\n  Select: '
+  IFS= read -r choice
+  case "$choice" in
+    1) /usr/sbin/devnode-tools overview; pause ;;
+    2) /usr/sbin/devnode-tools hwdiag; pause ;;
+    3) /usr/sbin/devnode-tools network; pause ;;
+    4) /usr/sbin/devnode-tools storage; pause ;;
+    5) /usr/sbin/devnode-tools apps; pause ;;
+    6)
+      if /usr/bin/athena status >/dev/null 2>&1; then
+        /usr/bin/athena
+      else
+        printf '\nAthena is still loading or unavailable. Check /tmp/llama-server.log.\n'
+        /usr/bin/athena status
+      fi
+      pause
+      ;;
+    7) /bin/sh -i ;;
+    0) break ;;
+    *) printf '\nUnknown selection.\n'; pause ;;
+  esac
+done
+printf '\nDevNode01 control center closed. Returning to recovery shell.\n'

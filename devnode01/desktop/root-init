@@ -1,0 +1,147 @@
+#!/bin/sh
+# DevNode01 PC Live PID 1 after switch_root. No installer or persistent writes.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+export HOME=/root
+export TERM=linux
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /dev/pts /run /tmp
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+
+# Ensure essential character devices exist with standard access modes.
+# devtmpfs normally creates these automatically; this repairs them if an
+# unusual firmware/initramfs transition left an incomplete /dev tree.
+ensure_char_device() {
+  node="$1"
+  major_number="$2"
+  minor_number="$3"
+  mode="$4"
+  if [ ! -c "$node" ]; then
+    rm -f "$node" 2>/dev/null || true
+    mknod "$node" c "$major_number" "$minor_number" 2>/dev/null || true
+  fi
+  if [ -c "$node" ]; then
+    chmod "$mode" "$node" 2>/dev/null || true
+  fi
+}
+chmod 0755 /dev 2>/dev/null || true
+ensure_char_device /dev/null 1 3 0666
+ensure_char_device /dev/zero 1 5 0666
+ensure_char_device /dev/full 1 7 0666
+ensure_char_device /dev/random 1 8 0666
+ensure_char_device /dev/urandom 1 9 0666
+ensure_char_device /dev/tty 5 0 0666
+ensure_char_device /dev/console 5 1 0600
+if [ ! -c /dev/null ]; then
+  echo "WARNING: /dev/null is unavailable; desktop applications may fail." > /dev/console
+else
+  echo "DEVNODE01_DEVICE_NODES_OK" > /dev/console
+fi
+
+mount -t tmpfs -o mode=0755,size=1G tmpfs /run 2>/dev/null || true
+mount -t tmpfs -o mode=1777,size=1G tmpfs /tmp 2>/dev/null || true
+mkdir -p /run/dbus /run/user/1000 /run/devnode01/apps /run/devnode01/software-center /run/devnode01/firefox-profile
+chown -R devnode:devnode /run/user/1000 /run/devnode01
+chmod 0700 /run/user/1000 /run/devnode01
+hostname devnode01 2>/dev/null || true
+
+echo "DEVNODE01 OS · PC LIVE EDITION · 0.1.0-alpha.5" > /dev/console
+echo "x86_64 · UEFI only · non-installable · RAM overlay" > /dev/console
+echo "Athena AI · local Llama 3.2 1B · offline text inference" > /dev/console
+if [ -s /usr/share/devnode01/models/Llama-3.2-1B-Instruct-Q4_K_M.gguf ]; then
+  echo "ATHENA_LLAMA_MODEL_OK" > /dev/console
+else
+  echo "WARNING: local Athena model is missing." > /dev/console
+fi
+
+# Optional devices are discovered best-effort. The kernel's built-in boot
+# drivers keep USB media and the Live root available; udev loads any matching
+# optional .ko driver. A missing driver or firmware must not abort PID 1.
+if command -v systemd-udevd >/dev/null 2>&1; then
+  systemd-udevd --daemon >/run/devnode01/udev.log 2>&1 || \
+    echo "WARNING: udev daemon did not start; continuing with built-in drivers." > /dev/console
+  udevadm trigger --action=add >/run/devnode01/udev-trigger.log 2>&1 || \
+    echo "WARNING: udev device scan failed; continuing boot." > /dev/console
+  udevadm settle --timeout=10 >/run/devnode01/udev-settle.log 2>&1 || \
+    echo "WARNING: udev did not settle; continuing boot." > /dev/console
+else
+  echo "WARNING: udev is unavailable; optional drivers may not auto-load." > /dev/console
+fi
+if command -v lspci >/dev/null 2>&1; then
+  lspci -nnk > /run/devnode01/pci-drivers.log 2>&1 || true
+fi
+if command -v lsusb >/dev/null 2>&1; then
+  lsusb -t > /run/devnode01/usb-drivers.log 2>&1 || true
+fi
+if command -v dbus-daemon >/dev/null 2>&1; then
+  dbus-daemon --system --fork >/run/devnode01/dbus-system.log 2>&1 || true
+  setpriv --reuid=devnode --regid=devnode --init-groups -- env \
+    HOME=/home/devnode XDG_RUNTIME_DIR=/run/user/1000 \
+    dbus-daemon --session --address=unix:path=/run/user/1000/bus --fork \
+    >/run/devnode01/dbus-session.log 2>&1 || true
+fi
+if command -v NetworkManager >/dev/null 2>&1; then
+  NetworkManager --no-daemon >/run/devnode01/network-manager.log 2>&1 &
+fi
+
+if [ -x /usr/bin/llama-server ] && [ -s /usr/share/devnode01/models/Llama-3.2-1B-Instruct-Q4_K_M.gguf ]; then
+  setpriv --reuid=devnode --regid=devnode --init-groups -- env \
+    PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/devnode \
+    /usr/bin/llama-server --model /usr/share/devnode01/models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+    --host 127.0.0.1 --port 8081 --ctx-size 2048 --threads 2 --parallel 1 --n-predict 384 \
+    >/run/devnode01/llama-server.log 2>&1 &
+  (
+    llama_attempt=0
+    while [ "$llama_attempt" -lt 150 ]; do
+      if curl --fail --silent --show-error --max-time 2 http://127.0.0.1:8081/health >/dev/null 2>&1; then
+        echo "ATHENA_LLAMA_SERVER_OK" > /dev/console
+        exit 0
+      fi
+      llama_attempt=$((llama_attempt + 1))
+      sleep 1
+    done
+    echo "WARNING: Athena inference server did not become ready; see /run/devnode01/llama-server.log." > /dev/console
+  ) >/run/devnode01/llama-health-check.log 2>&1 &
+fi
+if [ -x /usr/bin/athena-live ]; then
+  setpriv --reuid=devnode --regid=devnode --init-groups -- env HOME=/home/devnode \
+    /usr/bin/athena-live >/run/devnode01/athena-live.log 2>&1 &
+fi
+if [ -r /usr/local/lib/devnode01/software-center/server.py ]; then
+  setpriv --reuid=devnode --regid=devnode --init-groups -- env \
+    HOME=/home/devnode DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 \
+    DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus PYTHONDONTWRITEBYTECODE=1 \
+    python3 /usr/local/lib/devnode01/software-center/server.py \
+    >/run/devnode01/desktop-server.log 2>&1 &
+fi
+
+ready=0
+attempt=0
+while [ "$attempt" -lt 60 ]; do
+  if python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/api/software/catalog", timeout=1).close()' >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  attempt=$((attempt + 1))
+  sleep 1
+done
+if [ "$ready" -eq 1 ]; then
+  echo "DEVNODE01_DESKTOP_SERVER_OK" > /dev/console
+else
+  echo "WARNING: local desktop server did not start; using text fallback." > /dev/console
+fi
+
+if command -v xinit >/dev/null 2>&1 && [ "$ready" -eq 1 ]; then
+  echo "Starting DevNode01 graphical session..." > /dev/console
+  xinit /usr/local/bin/devnode-session -- :0 vt1 -nolisten tcp -noreset -ac || \
+    echo "WARNING: graphical session unavailable; continuing to text recovery UI." > /dev/console
+  echo "Graphical session ended; returning to recovery UI." > /dev/console
+fi
+
+while :; do
+  if [ -x /usr/sbin/devnode-ui ]; then /usr/sbin/devnode-ui; fi
+  echo "Recovery shell. Type 'devnode-ui' to reopen the Control Center." > /dev/console
+  /bin/sh -i
+done

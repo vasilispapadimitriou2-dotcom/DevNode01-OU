@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="devnode-software-token" content="__DEVNODE_SOFTWARE_TOKEN__">
+  <meta name="theme-color" content="#07111b">
+  <title>DevNode01 PC Live — Athena</title>
+  <link rel="stylesheet" href="/athena-shell.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <div class="identity"><div class="brand-mark">D<span>01</span></div><div><strong>DEVNODE01</strong><small>PC LIVE EDITION</small></div></div>
+    <div class="top-center"><span class="system-dot"></span><span id="globalStatus">LOCAL SYSTEM · STARTING</span><i></i><span id="clock">--:--</span></div>
+    <div class="top-right"><span class="profile-chip">OFFLINE AI</span><button class="top-icon" id="refreshSystem" title="Refresh system status">↻</button></div>
+  </header>
+
+  <aside class="rail">
+    <div class="rail-label">WORKSPACE</div>
+    <button class="rail-button active" data-screen="overview" aria-label="Overview" title="Overview">⌂</button>
+    <button class="rail-button" data-screen="athena" aria-label="Athena" title="Athena">✳</button>
+    <button class="rail-button" data-screen="system" aria-label="System" title="System">⌘</button>
+    <button class="rail-button" data-screen="apps" aria-label="Applications" title="Applications">▦</button>
+    <button class="rail-button" data-screen="software" aria-label="Software Center" title="Software Center">⬇</button>
+    <div class="rail-spacer"></div><div class="rail-bottom">01</div>
+  </aside>
+
+  <main class="workspace">
+    <section class="screen active" id="screen-overview">
+      <div class="welcome-row">
+        <div><div class="eyebrow">YOUR PERSONAL PC ENVIRONMENT</div><h1>One system.<br><em>Fully yours.</em></h1><p class="lead">A non-installable, memory-resident PC Live system with private local AI.</p></div>
+        <div class="hero-meta"><span class="status-pill"><i></i> LIVE SESSION</span><small>x86_64 · Legacy BIOS · UEFI</small></div>
+      </div>
+      <div class="dashboard-grid">
+        <div class="core-column">
+          <div class="core-frame">
+            <div class="core-caption"><span class="eyebrow">ATHENA LOCAL CORE</span><span class="live-state" id="coreState">STANDBY</span></div>
+            <canvas id="coreCanvas" aria-label="Animated 3D Athena energy core"></canvas>
+            <div class="core-bottom"><div><strong>ATHENA</strong><small>LOCAL AI · LLAMA 3.2 1B</small></div><div class="core-readout"><span id="coreMode">OFFLINE INFERENCE</span><small>NO CLOUD · NO API KEY</small></div></div>
+            <div class="orb-label label-left">01 <small>LOCAL MODEL</small></div><div class="orb-label label-right">02 <small>USER CONTROL</small></div>
+          </div>
+          <div class="action-row"><button class="primary-button" id="startChat">Open Athena console <span>↗</span></button><button class="secondary-button" id="systemRefresh">Refresh system <b>↻</b></button></div>
+          <div class="voice-disclosure">Athena runs locally on this PC. Prompts stay on the machine. This alpha provides offline text chat; offline speech is not included yet.</div>
+        </div>
+        <div class="side-column">
+          <article class="glass-card assistant-card">
+            <div class="card-title"><div><span class="eyebrow">LOCAL AI ASSISTANT</span><h2><i class="spark">✳</i> Athena</h2></div><span class="tiny-chip">LLAMA 3.2</span></div>
+            <div class="assistant-presence"><div class="presence-pulse" id="modelPulse"></div><div><strong id="assistantStatus">Loading local model</strong><small id="assistantHint">llama.cpp · CPU inference</small></div></div>
+            <p class="card-copy">Ask questions, get help and work without an Internet connection or cloud API key.</p>
+            <button class="wide-button" data-open-screen="athena">Open offline assistant <span>→</span></button>
+            <div class="language-note">Greek conversation is experimental; Greek is not an officially supported Llama 3.2 language.</div>
+          </article>
+          <article class="glass-card telemetry-card">
+            <div class="card-title"><div><span class="eyebrow">LIVE TELEMETRY</span><h2>System status</h2></div><span class="read-only">READ ONLY</span></div>
+            <div class="telemetry-line"><span>Processor</span><strong id="cpuName">Detecting…</strong></div>
+            <div class="telemetry-line"><span>Memory</span><strong id="memoryValue">—</strong></div>
+            <div class="telemetry-line"><span>Kernel</span><strong id="kernelValue">—</strong></div>
+            <div class="telemetry-line"><span>Network links</span><strong id="networkValue">—</strong></div>
+            <div class="telemetry-foot"><span>Local /proc and /sys snapshot</span><span>↻ 15s</span></div>
+          </article>
+          <article class="glass-card mini-card"><div class="mini-icon">◈</div><div><strong>Live mode</strong><small>RAM session · no installer</small></div><span class="mini-status">NON-PERSISTENT</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-athena">
+      <div class="section-head"><div><div class="eyebrow">PRIVATE · LOCAL · OFFLINE</div><h1>Athena <em>console</em></h1><p>Inference runs on this PC using the bundled Llama 3.2 1B model.</p></div><span class="status-pill"><i></i> NO CLOUD CONNECTION</span></div>
+      <div class="assistant-layout">
+        <div class="glass-card model-panel">
+          <div class="voice-orb-wrap"><div class="voice-orbit orbit-one"></div><div class="voice-orbit orbit-two"></div><canvas id="voiceCanvas" aria-hidden="true"></canvas><div class="voice-orb-center">✳</div></div>
+          <div class="voice-state" id="voiceStatus">LOCAL MODEL</div>
+          <h2>Llama 3.2 · 1B Instruct</h2>
+          <p>Quantized GGUF · Q4_K_M · CPU inference</p>
+          <div class="model-facts"><div><span>Runtime</span><strong>llama.cpp</strong></div><div><span>Network</span><strong>Not required</strong></div><div><span>Credentials</span><strong>None</strong></div><div><span>Mode</span><strong>Text only</strong></div></div>
+          <div class="privacy-choice"><label><input type="checkbox" id="shareTextSystem"> Attach read-only system details to this prompt</label><small>Optional and off by default. The snapshot is processed locally by the model. No IP, MAC, serial number or credentials are attached.</small></div>
+          <div class="microphone-note">Built with Llama. Llama 3.2 Community License and required attribution are included in this Live image. Llama 3.2 is not officially trained for Greek; answer quality in Greek may vary.</div>
+        </div>
+        <div class="glass-card conversation-panel">
+          <div class="conversation-heading"><div><span class="eyebrow">LOCAL SESSION</span><h2>Conversation</h2></div><button class="clear-button" id="clearTranscript">Clear view</button></div>
+          <div class="transcript" id="transcript" aria-live="polite"><div class="empty-state"><span>✳</span><strong>Ready when you are.</strong><small>Your message is processed by the local model on this PC.</small></div></div>
+          <form class="text-compose" id="chatForm"><input id="chatInput" autocomplete="off" maxlength="16000" placeholder="Ask Athena anything…" aria-label="Message Athena"><button type="submit" id="sendChat">Send <span>↗</span></button></form>
+          <div class="conversation-foot">LOCAL INFERENCE · NO PROMPT UPLOAD · NO LOCAL COMMAND EXECUTION</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-system">
+      <div class="section-head"><div><div class="eyebrow">DEVICE INTELLIGENCE</div><h1>System <em>center</em></h1><p>Read-only hardware and operating-system information.</p></div><button class="secondary-button" id="systemRefresh">Refresh snapshot ↻</button></div>
+      <div class="system-cards">
+        <article class="glass-card"><span class="eyebrow">PROCESSOR</span><strong class="big-value" id="systemCPU">—</strong><small id="systemArch">Architecture: —</small></article>
+        <article class="glass-card"><span class="eyebrow">MEMORY</span><strong class="big-value" id="systemRAM">—</strong><small id="systemMemoryAvailable">Available: —</small></article>
+        <article class="glass-card"><span class="eyebrow">KERNEL</span><strong class="big-value" id="systemKernel">—</strong><small id="systemHost">Live session</small></article>
+      </div>
+      <div class="system-cards metrics-cards">
+        <article class="glass-card"><span class="eyebrow">CPU LOAD</span><strong class="big-value" id="cpuLoadValue">—</strong><small>1-minute load estimate</small></article>
+        <article class="glass-card"><span class="eyebrow">RAM PRESSURE</span><strong class="big-value" id="ramUsageValue">—</strong><small>Used memory</small></article>
+        <article class="glass-card"><span class="eyebrow">LIVE ROOT</span><strong class="big-value" id="diskUsageValue">—</strong><small>Overlay filesystem use</small></article>
+        <article class="glass-card"><span class="eyebrow">TEMPERATURE</span><strong class="big-value" id="temperatureValue">—</strong><small>First available thermal sensor</small></article>
+        <article class="glass-card"><span class="eyebrow">AUDIO</span><strong class="big-value" id="audioValue">—</strong><small>Default output volume</small></article>
+        <article class="glass-card"><span class="eyebrow">WI-FI</span><strong class="big-value" id="wifiValue">—</strong><small>Current connection</small></article>
+      </div>
+      <div class="glass-card detail-card"><div class="card-title"><div><span class="eyebrow">INTERFACES</span><h2>Network links</h2></div><span class="read-only">READ ONLY</span></div><div class="detail-list" id="networkList"><span class="muted">Loading network interfaces…</span></div></div>
+      <div class="glass-card detail-card"><div class="card-title"><div><span class="eyebrow">BLOCK DEVICES</span><h2>Storage inventory</h2></div><span class="read-only">NO WRITE ACCESS</span></div><div class="detail-list" id="storageList"><span class="muted">Loading storage devices…</span></div></div>
+    </section>
+
+    <section class="screen" id="screen-apps">
+      <div class="section-head"><div><div class="eyebrow">DEVNODE APPLICATIONS</div><h1>Application <em>deck</em></h1><p>The tools included in this PC Live engineering preview.</p></div></div>
+      <div class="app-deck">
+        <article class="glass-card app-tile"><div class="app-glyph">✳</div><h2>Athena Offline</h2><p>Local Llama 3.2 1B Instruct assistant with no API key or Internet dependency.</p><span class="read-only">INCLUDED</span></article>
+        <article class="glass-card app-tile"><div class="app-glyph">⌘</div><h2>Hardware Diagnostics</h2><p>Read-only CPU, memory, PCI, USB, storage and network inventory.</p><span class="read-only">INCLUDED</span></article>
+        <article class="glass-card app-tile"><div class="app-glyph">◉</div><h2>System Center</h2><p>Local hardware telemetry and interface status.</p><span class="read-only">INCLUDED</span></article>
+        <article class="glass-card app-tile"><div class="app-glyph">▦</div><h2>DevNode Software Center</h2><p>Choose a public GitHub project, inspect its source and build a local application in an isolated environment.</p><button class="secondary-button" data-open-screen="software">Open Software Center →</button></article>
+        <article class="glass-card app-tile"><div class="app-glyph">◈</div><h2>Cloud Workspaces</h2><p>Optional online access to hosted company workspaces. Not required by Athena.</p><span class="planned">PLANNED</span></article>
+      </div>
+      <article class="glass-card detail-card installed-apps-card">
+        <div class="card-title"><div><span class="eyebrow">CURRENT LIVE SESSION</span><h2>Installed applications</h2></div><button class="secondary-button" id="refreshInstalledApps">Refresh ↻</button></div>
+        <div class="installed-apps-list" id="installedApps"><span class="muted">Loading installed applications…</span></div>
+      </article>
+      <article class="glass-card license-card"><span class="eyebrow">OPEN MODEL ATTRIBUTION</span><h2>Built with Llama</h2><p>This product includes Llama 3.2 model materials under the Llama 3.2 Community License. The license agreement and attribution notice are distributed in the image under <code>/usr/share/licenses/llama3.2/</code>.</p></article>
+    </section>
+    <section class="screen" id="screen-software">
+      <div class="section-head"><div><div class="eyebrow">SOURCE BUILDS · USER CONTROLLED</div><h1>Software <em>Center</em></h1><p>Build selected GitHub projects into this Live session. No system-wide installation or disk writes.</p></div><span class="status-pill"><i></i> RAM-ONLY INSTALLS</span></div>
+      <div class="software-grid">
+        <article class="glass-card software-panel">
+          <div class="card-title"><div><span class="eyebrow">1 · SELECT SOURCE</span><h2>GitHub project</h2></div><span class="read-only">PUBLIC HTTPS</span></div>
+          <label class="software-label" for="softwareRepo">Repository URL</label>
+          <input class="software-input" id="softwareRepo" type="url" maxlength="300" placeholder="https://github.com/owner/project">
+          <label class="software-label" for="softwareRef">Branch, tag or commit (optional)</label>
+          <input class="software-input" id="softwareRef" maxlength="128" placeholder="Default branch">
+          <button class="primary-button" id="inspectSource">Inspect source <span>→</span></button>
+          <div class="software-result" id="sourceResult">No project selected.</div>
+          <label class="software-label" for="softwareBuildSystem">Detected build system</label>
+          <select class="software-input" id="softwareBuildSystem" disabled><option value="">Inspect a project first</option></select>
+          <label class="software-consent"><input type="checkbox" id="softwareLicenseConsent"> I reviewed the source and its license and authorize this project to be compiled.</label>
+          <button class="secondary-button" id="buildSource" disabled>Compile in sandbox</button>
+        </article>
+        <article class="glass-card software-panel">
+          <div class="card-title"><div><span class="eyebrow">2 · BUILD AND INSTALL</span><h2>Build output</h2></div><span class="read-only">NO NETWORK IN BUILD</span></div>
+          <div class="software-result" id="softwareStatus">Waiting for source inspection.</div>
+          <label class="software-label" for="softwareEntrypoint">Application executable</label>
+          <select class="software-input" id="softwareEntrypoint" disabled><option value="">Build an application first</option></select>
+          <label class="software-label" for="softwareLaunchMode">Application type</label>
+          <select class="software-input" id="softwareLaunchMode"><option value="graphical">Graphical application</option><option value="terminal">Command-line tool (opens terminal)</option></select>
+          <button class="primary-button" id="installSource" disabled>Install to Live session</button>
+          <pre class="software-log" id="softwareLog" aria-live="polite">Build output will appear here.</pre>
+        </article>
+      </div>
+      <article class="glass-card software-policy">
+        <span class="eyebrow">BUILD SAFETY AND SESSION LIFETIME</span>
+        <h2>Source is inspected before it is built</h2>
+        <p>Only HTTPS GitHub repositories and the supported CMake, Meson, Cargo and Go build systems are accepted. The selected commit is pinned. Compilation runs as an unprivileged user inside bubblewrap, with the system read-only, no network namespace and a temporary build directory. No project install script is run as root.</p>
+        <p>Compiled applications are copied to the RAM-backed Live application area and can be launched from this screen or the Rofi app launcher. They disappear at reboot. Applications run as the unprivileged desktop user; the build sandbox is not a complete runtime sandbox. The Software Center never partitions, formats or writes to the internal SSD.</p>
+      </article>
+    </section>
+    <footer class="footer"><span>DEVNODE01 · PC LIVE · ALPHA.5</span><span>Custom UI · Local Llama inference · Non-installable image</span></footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/athena-shell.js"></script>
+</body>
+</html>

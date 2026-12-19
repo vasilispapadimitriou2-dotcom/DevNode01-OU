@@ -1,0 +1,10 @@
+# id|name|status|purpose
+devnode-ui|DevNode Control Center|included|Keyboard-first PC Live control center
+devnode-tools|System Tools|included|Read-only hardware, network and storage diagnostics
+athena|Athena Offline Assistant|included|Local Llama 3.2 1B Q4_K_M text inference
+athena-live|Athena Local Bridge|included|Loopback-only UI and local model API bridge
+athena-shell|Athena 3D Shell|included|Offline WebGL interface for Athena, system telemetry and apps
+llama-cpp|llama.cpp Runtime|included|CPU inference server and command-line client
+system-monitor|System Monitor|planned|Local resource telemetry and event history
+software-center|DevNode Software Center|included|User-selected GitHub source builds in an isolated RAM-only workspace
+workspace-client|Cloud Workspace Client|planned|Optional access to hosted company workspaces

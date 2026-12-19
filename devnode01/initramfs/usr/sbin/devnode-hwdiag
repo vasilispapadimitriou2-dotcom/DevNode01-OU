@@ -1,0 +1,95 @@
+#!/bin/sh
+# DevNode01 hardware inventory. Read-only: never partitions or writes storage.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
+section() {
+    printf '\n==== %s ====\n' "$1"
+}
+
+read_attr() {
+    if [ -r "$1" ]; then
+        cat "$1" 2>/dev/null
+    else
+        printf 'unknown'
+    fi
+}
+
+section "System"
+printf 'OS: '
+read_attr /etc/os-release | grep '^PRETTY_NAME=' | sed 's/^PRETTY_NAME=//'
+printf 'Kernel: '
+uname -r
+printf 'Architecture: '
+uname -m
+printf 'Hostname: '
+hostname 2>/dev/null || printf 'unknown\n'
+
+section "CPU"
+if [ -r /proc/cpuinfo ]; then
+    grep -m 1 -E '^(model name|Hardware|Processor)[[:space:]]*:' /proc/cpuinfo 2>/dev/null || true
+    printf 'Logical processors: '
+    grep -c '^processor[[:space:]]*:' /proc/cpuinfo 2>/dev/null || printf 'unknown\n'
+fi
+
+section "Memory"
+if [ -r /proc/meminfo ]; then
+    grep -E '^(MemTotal|MemFree|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
+else
+    echo "Memory information unavailable"
+fi
+
+section "PCI devices"
+found=0
+for device in /sys/bus/pci/devices/*; do
+    [ -r "$device/vendor" ] || continue
+    found=1
+    printf '%s vendor=%s device=%s class=%s\n' \
+        "${device##*/}" \
+        "$(read_attr "$device/vendor")" \
+        "$(read_attr "$device/device")" \
+        "$(read_attr "$device/class")"
+done
+[ "$found" -eq 1 ] || echo "No PCI devices enumerated"
+
+section "USB devices"
+found=0
+for device in /sys/bus/usb/devices/*; do
+    [ -r "$device/idVendor" ] || continue
+    found=1
+    printf '%s vendor=%s product=%s\n' \
+        "${device##*/}" \
+        "$(read_attr "$device/idVendor")" \
+        "$(read_attr "$device/idProduct")"
+done
+[ "$found" -eq 1 ] || echo "No USB devices enumerated"
+
+section "Block devices"
+found=0
+for device in /sys/class/block/*; do
+    [ -r "$device/size" ] || continue
+    found=1
+    printf '%s sectors=%s\n' "${device##*/}" "$(read_attr "$device/size")"
+done
+[ "$found" -eq 1 ] || echo "No block devices enumerated"
+
+section "Network interfaces"
+found=0
+for device in /sys/class/net/*; do
+    [ -d "$device" ] || continue
+    found=1
+    printf '%s state=%s mac=%s\n' \
+        "${device##*/}" \
+        "$(read_attr "$device/operstate")" \
+        "$(read_attr "$device/address")"
+done
+[ "$found" -eq 1 ] || echo "No network interfaces enumerated"
+
+section "Recent kernel messages"
+if command -v dmesg >/dev/null 2>&1; then
+    dmesg 2>/dev/null | tail -n 40
+else
+    echo "dmesg unavailable"
+fi
+
+printf '\nDiagnostic complete. No disk writes or partition changes were performed.\n'
