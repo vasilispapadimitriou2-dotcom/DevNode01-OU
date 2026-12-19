@@ -1,6 +1,6 @@
 # Third-Party Notices — DevNode01 PC Live Edition 0.1.0-alpha.5
 
-This is a preliminary inventory for the PC Live engineering preview. Before a public release, DevNode01 OÜ must produce an SPDX SBOM, pin every component revision, include all license texts and notices, provide required corresponding source and verify the redistribution terms for all model materials.
+This is a preliminary inventory for the publicly published source repository and the PC Live engineering preview. Before distributing the prebuilt image or bundled model, DevNode01 OÜ must produce an accurate SBOM for that exact artifact, pin every component revision, include all license texts and notices, provide required corresponding source and verify the redistribution terms for all model materials. See [SBOM-STATUS.md](../SBOM-STATUS.md).
 
 | Component | Version | Purpose | License / terms |
 |---|---:|---|---|
