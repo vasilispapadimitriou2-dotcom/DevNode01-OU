@@ -1,0 +1,12 @@
+devnode01/dist/
+__pycache__/
+*.pyc
+*.img
+*.iso
+*.squashfs
+*.gguf
+*.zip
+.env
+.env.*
+*.pem
+*.key
