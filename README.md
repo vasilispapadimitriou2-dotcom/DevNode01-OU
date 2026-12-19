@@ -37,6 +37,7 @@ See [BUILDING.md](BUILDING.md) and the source tree under [devnode01/](devnode01/
 - [Proprietary source notice](LICENSE)
 - [Public use and safety notice](PUBLIC-NOTICE.md)
 - [Third-party notices](devnode01/THIRD_PARTY_NOTICES.md)
+- [SBOM status and release compliance gate](SBOM-STATUS.md)
 - [Security policy](SECURITY.md)
 - [Privacy statement](PRIVACY.md)
 - [Release notes](RELEASE-NOTES.md)
