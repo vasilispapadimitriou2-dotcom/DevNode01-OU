@@ -1,0 +1,57 @@
+name: DevNode01 source checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "devnode01/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "devnode01/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devnode01-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate shell syntax
+        run: |
+          bash -n devnode01/scripts/build-raw-image.sh
+          bash -n devnode01/scripts/smoke-test-raw-image.sh
+          bash -n devnode01/scripts/build-desktop-rootfs.sh
+          sh -n devnode01/initramfs/init
+          sh -n devnode01/desktop/session.sh
+          sh -n devnode01/initramfs/usr/sbin/devnode-tools
+          sh -n devnode01/initramfs/usr/sbin/devnode-ui
+
+      - name: Validate Go source
+        run: |
+          cd devnode01/athena
+          test -z "$(gofmt -l .)"
+          go test ./...
+          cd ../athena-live
+          test -z "$(gofmt -l .)"
+          go test ./...
+
+      - name: Validate Python and GPT tests
+        run: |
+          python3 -m py_compile devnode01/software-center/server.py devnode01/software-center/test_server.py devnode01/scripts/validate-raw-gpt.py devnode01/scripts/test-gpt-validator.py
+          python3 devnode01/scripts/test-gpt-validator.py
+          cd devnode01/software-center
+          python3 -m unittest -v
+
+      - name: Validate browser JavaScript
+        run: node --check devnode01/ui/athena-shell.js
