@@ -1,21 +1,22 @@
 # HP t630 — PC Live Hardware Validation
 
 **Target:** HP t630 thin client  
-**Existing host OS:** antiX Linux 64-bit — preserve it  
-**DevNode01 edition:** x86_64 PC Live, non-installable  
+**Edition:** DevNode01 x86_64 PC Live, non-installable  
+**Firmware target:** 64-bit UEFI only  
 **Status:** physical testing required
 
-The HP t630 internal SSD must remain unchanged. Boot DevNode01 only from removable media. The Live root is SquashFS with a RAM-backed overlay; application builds and app installs are temporary. Do not run any partitioning, formatting or installation operation.
+Preserve any existing host operating system and internal storage. Boot DevNode01 only from removable media. The Live root is SquashFS with a RAM-backed overlay; application builds and app installs are temporary. Do not run any partitioning, formatting or installation operation.
 
 ## Boot and desktop validation
 
-1. Verify the ISO SHA-256.
-2. Write it to a removable USB using a safe image-writing method, checking the destination device carefully.
-3. Boot in Legacy BIOS mode.
-4. Boot in UEFI mode, if enabled on the device.
-5. Confirm the DevNode01 graphical shell opens in Firefox ESR kiosk mode.
-6. If graphics fails, confirm the keyboard Control Center recovery UI appears.
-7. Verify the internal SSD is visible only in read-only inventory and remains untouched.
+1. Verify the raw USB image SHA-256.
+2. Write the raw image to a removable USB device using a safe imaging method; carefully identify the target by model, capacity and device path.
+3. Boot the USB using x86_64 UEFI firmware.
+4. Confirm the DevNode01 graphical shell opens in Firefox ESR kiosk mode.
+5. If graphics fails, confirm the keyboard Control Center recovery UI appears.
+6. Confirm the test has not modified the host computer's internal storage.
+
+Legacy BIOS, 32-bit UEFI, ARM64 and Secure Boot are outside the verified scope of Build #112.
 
 ## Athena local inference test
 
@@ -52,4 +53,4 @@ The model weights, desktop root, Firefox, Xorg and build toolchains increase RAM
 
 ## Storage safety
 
-Do not run dd, fdisk, parted, mkfs, wipefs or any installer against the internal SSD during this milestone. The alpha has no installer or disk-writing feature.
+Do not run dd, fdisk, parted, mkfs, wipefs or any installer against the host's internal storage during this milestone. The alpha has no installer or disk-writing feature.
