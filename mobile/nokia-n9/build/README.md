@@ -20,6 +20,18 @@ Other hosts (including Fedora) can use a Debian/Ubuntu VM or container. The N9's
 
 **Important:** a kernel compile is not proof that the N9 boots. The generated kernel and root filesystem are development artefacts only. They are not an installer, recovery image or flashable phone image.
 
+## GitHub-hosted build (recommended)
+
+The repository includes [the Nokia N9 M1 GitHub Actions workflow](../../../../.github/workflows/nokia-n9-m1.yml). It runs on GitHub's `ubuntu-24.04` hosted runner when M1 build files change on `main`, for pull requests, or when manually started from the Actions tab.
+
+The workflow builds the ARM OMAP kernel and DTB candidates, constructs a minimal Debian ARMHF root filesystem, checksums the output and uploads a 14-day artifact named `devnode01-mobile-nokia-n9-m1-<run>`. The artefact is for inspection and further development; it is not a phone installer or a flashable image.
+
+To start a build manually:
+1. Open the repository's [Actions page](https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/actions/workflows/nokia-n9-m1.yml).
+2. Select **DevNode01 Mobile — Nokia N9 M1 ARMHF Build**.
+3. Choose **Run workflow** and leave kernel ref at `v6.12` for the initial baseline.
+4. Open the completed run and download its M1 artifact.
+
 ## Quick start
 
 From the repository root on a Debian/Ubuntu x86_64 host:
