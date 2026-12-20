@@ -7,13 +7,13 @@ help:
 	@echo "clean   Remove generated work/ and output/ directories"
 
 setup:
-	sudo ./scripts/setup-host-debian.sh
+	sudo bash ./scripts/setup-host-debian.sh
 
 kernel:
-	./scripts/build-kernel.sh
+	bash ./scripts/build-kernel.sh
 
 rootfs:
-	sudo ./scripts/build-rootfs-debian.sh
+	sudo bash ./scripts/build-rootfs-debian.sh
 
 clean:
 	rm -rf work output
