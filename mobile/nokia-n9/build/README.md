@@ -26,9 +26,9 @@ From the repository root on a Debian/Ubuntu x86_64 host:
 
 ```bash
 cd mobile/nokia-n9/build
-sudo ./scripts/setup-host-debian.sh
-./scripts/build-kernel.sh
-sudo ./scripts/build-rootfs-debian.sh
+sudo bash ./scripts/setup-host-debian.sh
+bash ./scripts/build-kernel.sh
+sudo bash ./scripts/build-rootfs-debian.sh
 ```
 
 The host setup script installs packages using apt. Review it before running. The rootfs script uses debootstrap and qemu-user-static and writes only to the build output directory on the host.
