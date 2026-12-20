@@ -42,8 +42,13 @@ jobs:
         run: |
           sudo bash mobile/nokia-n9/build/scripts/setup-host-debian.sh
           sudo systemctl restart systemd-binfmt || true
-          sudo update-binfmts --enable qemu-arm
-          sudo update-binfmts --display qemu-arm
+          if [[ -e /proc/sys/fs/binfmt_misc/qemu-arm ]]; then
+            echo "QEMU ARM binfmt handler is registered."
+          else
+            echo "::error::QEMU ARM binfmt handler is not registered on this runner."
+            ls -la /proc/sys/fs/binfmt_misc || true
+            exit 1
+          fi
 
       - name: Validate M1 build scripts
         run: |
@@ -105,8 +110,8 @@ jobs:
             echo "## DevNode01 Mobile — Nokia N9 M1"
             echo
             echo "- Device: Nokia N9 RM-696, 16 GB"
-            echo "- Kernel ref: `$KERNEL_REF`"
-            echo "- Host: GitHub Actions `ubuntu-24.04`"
+            echo "- Kernel ref: $KERNEL_REF"
+            echo "- Host: GitHub Actions ubuntu-24.04"
             echo "- Scope: host-side ARMHF kernel/rootfs build only"
             echo "- Phone flashing: not performed"
             echo
