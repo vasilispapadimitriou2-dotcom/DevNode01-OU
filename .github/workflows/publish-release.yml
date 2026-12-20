@@ -1,0 +1,42 @@
+name: Publish DevNode01 OS release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "RELEASE-NOTES.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: devnode01-release-publish
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out release metadata
+        uses: actions/checkout@v4
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v0.1.0-alpha.5-build112"
+          TITLE="DevNode01 OS 0.1.0-alpha.5 — Build #112"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it unchanged."
+            exit 0
+          fi
+
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes-file RELEASE-NOTES.md \
+            --prerelease
