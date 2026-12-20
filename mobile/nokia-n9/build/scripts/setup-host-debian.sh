@@ -25,7 +25,7 @@ apt-get install -y --no-install-recommends \
   bc bison build-essential ca-certificates cpio curl debootstrap \
   device-tree-compiler file flex gcc-arm-linux-gnueabihf \
   git kmod libncurses-dev make python3 python3-pip \
-  qemu-user-static rsync xz-utils
+  binfmt-support qemu-user-static rsync xz-utils
 
 echo
 echo "Host dependencies installed."
