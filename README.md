@@ -12,6 +12,12 @@ DevNode01 is an independently developed x86_64 Linux PC Live operating-system pr
 
 The original DevNode01 project work includes its custom kernel configuration, boot and initramfs integration, RAM-backed Live runtime, desktop gateway, user interface, Athena integration, source-build Software Center, product configuration and build orchestration. The graphical root filesystem uses selected Debian Trixie binary packages from a fixed snapshot for hardware, browser and development-tool components. DevNode01 is not a renamed Debian desktop ISO or a Debian Live image.
 
+## Mobile development
+
+DevNode01 Mobile is a separate development workstream for mobile phones. The first legacy-device research target is the Nokia N9 (RM-696 / Lankku), while Nura is being evaluated as an upstream reference for modern supported Linux phones. The Nokia N9 is not currently listed on Nura's installation page; do not confuse it with the Nokia N900.
+
+The mobile work is currently at the research and device-bring-up planning stage. No mobile image has been built or flashed. See [Mobile development overview](mobile/README.md), [upstream research](mobile/UPSTREAM-RESEARCH.md), and the [Nokia N9 port plan](mobile/nokia-n9/README.md).
+
 ## Download the latest DevNode01 PC Live build
 
 **Version:** 0.1.0-alpha.5  
