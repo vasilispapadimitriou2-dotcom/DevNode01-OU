@@ -1,0 +1,119 @@
+name: DevNode01 Mobile — Nokia N9 M1 ARMHF Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/nokia-n9/build/**"
+      - ".github/workflows/nokia-n9-m1.yml"
+  pull_request:
+    paths:
+      - "mobile/nokia-n9/build/**"
+      - ".github/workflows/nokia-n9-m1.yml"
+  workflow_dispatch:
+    inputs:
+      kernel_ref:
+        description: "Linux kernel tag or ref to build"
+        required: true
+        default: "v6.12"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devnode01-nokia-n9-m1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-armhf:
+    name: Cross-build Nokia N9 ARMHF kernel and rootfs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      KERNEL_REF: ${{ github.event.inputs.kernel_ref || 'v6.12' }}
+      JOBS: "2"
+
+    steps:
+      - name: Check out DevNode01 Mobile
+        uses: actions/checkout@v4
+
+      - name: Install host toolchain and QEMU binfmt
+        run: |
+          sudo bash mobile/nokia-n9/build/scripts/setup-host-debian.sh
+          sudo systemctl restart systemd-binfmt || true
+          sudo update-binfmts --enable qemu-arm
+          sudo update-binfmts --display qemu-arm
+
+      - name: Validate M1 build scripts
+        run: |
+          bash -n mobile/nokia-n9/build/scripts/setup-host-debian.sh
+          bash -n mobile/nokia-n9/build/scripts/build-kernel.sh
+          bash -n mobile/nokia-n9/build/scripts/build-rootfs-debian.sh
+          mkdir -p mobile/nokia-n9/build/output
+
+      - name: Cross-compile ARM OMAP kernel and device-tree candidates
+        run: |
+          bash mobile/nokia-n9/build/scripts/build-kernel.sh
+          test -s mobile/nokia-n9/build/output/kernel/zImage
+          file mobile/nokia-n9/build/output/kernel/zImage
+          if grep -q '\.dtb$' mobile/nokia-n9/build/output/kernel/n9-dtb-candidates.txt; then
+            echo "Nokia N9 device-tree candidate(s) were built."
+          else
+            echo "::warning::No Nokia N9 DTB candidate was emitted by this kernel ref. The zImage is not a complete N9 boot image."
+          fi
+
+      - name: Build minimal Debian ARMHF root filesystem
+        run: |
+          sudo bash mobile/nokia-n9/build/scripts/build-rootfs-debian.sh
+          sudo chroot mobile/nokia-n9/build/output/rootfs /bin/uname -m
+          test -s mobile/nokia-n9/build/output/rootfs-armhf.tar.gz
+
+      - name: Assemble kernel archive and final checksums
+        if: always()
+        run: |
+          set -euo pipefail
+          OUT="mobile/nokia-n9/build/output"
+          if [[ -d "$OUT/kernel" ]]; then
+            tar -C "$OUT" -czf "$OUT/kernel-armhf.tar.gz" kernel
+          fi
+          if [[ -d "$OUT" ]]; then
+            (
+              cd "$OUT"
+              find . -maxdepth 1 -type f ! -name 'checksums-all.sha256' -print0 | sort -z | xargs -0 -r sha256sum > checksums-all.sha256
+            )
+          fi
+
+      - name: Upload M1 build artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devnode01-mobile-nokia-n9-m1-${{ github.run_number }}
+          path: |
+            mobile/nokia-n9/build/output/kernel-armhf.tar.gz
+            mobile/nokia-n9/build/output/rootfs-armhf.tar.gz
+            mobile/nokia-n9/build/output/manifest.txt
+            mobile/nokia-n9/build/output/checksums-*.sha256
+            mobile/nokia-n9/build/output/kernel/n9-dtb-candidates.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Write build summary
+        if: always()
+        run: |
+          {
+            echo "## DevNode01 Mobile — Nokia N9 M1"
+            echo
+            echo "- Device: Nokia N9 RM-696, 16 GB"
+            echo "- Kernel ref: `$KERNEL_REF`"
+            echo "- Host: GitHub Actions `ubuntu-24.04`"
+            echo "- Scope: host-side ARMHF kernel/rootfs build only"
+            echo "- Phone flashing: not performed"
+            echo
+            if [[ -s mobile/nokia-n9/build/output/kernel/n9-dtb-candidates.txt ]]; then
+              echo "### Device-tree candidates"
+              sed 's/^/- /' mobile/nokia-n9/build/output/kernel/n9-dtb-candidates.txt
+            else
+              echo "No N9 DTB candidate file was produced."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
