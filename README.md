@@ -1,5 +1,7 @@
 # DevNode01 OS — Linux PC Live Operating System with Athena AI
 
+![Official DevNode01 OÜ logo](assets/devnode01-logo.webp)
+
 **Created and developed by DevNode01 OÜ**  
 **Product:** DevNode01 PC Live  
 **Current engineering pre-release:** 0.1.0-alpha.5 — Build #112  
