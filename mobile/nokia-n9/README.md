@@ -3,7 +3,7 @@
 **Device:** Nokia N9  
 **Model family:** RM-696  
 **Codename:** Lankku  
-**Status:** M0 — research baseline; no image built or flashed
+**Status:** M1 — host build scaffold committed; no build executed and no image flashed
 
 ## Goal
 
@@ -18,7 +18,7 @@ This is a device port, not a generic ARM image. The N9 requires an ARMHF user sp
 - 1 GB DRAM.
 - 3.9-inch 480 × 854 AMOLED display.
 - PowerVR SGX530 GPU.
-- 16 GB or 64 GB internal flash variants.
+- **16 GB internal flash** (selected first test-device variant).
 
 The N9 is not the Nokia N900. The Nura installer currently lists N900, not N9. Never use an N900 image for this device.
 
@@ -52,12 +52,15 @@ See [../UPSTREAM-RESEARCH.md](../UPSTREAM-RESEARCH.md) for source links and qual
 - [ ] Document a tested recovery procedure for the exact handset.
 
 ### M1 — Host-side build
-- [ ] Pin a kernel source revision and toolchain.
-- [ ] Build an ARMHF kernel and device tree on an x86_64 host.
-- [ ] Build a minimal root filesystem.
-- [ ] Produce a bootable artefact and checksum.
-- [ ] Test userspace and initramfs in an appropriate emulator where possible.
-- [ ] Produce a build manifest and SBOM.
+- [x] Add Debian/Ubuntu x86_64 host dependency setup script.
+- [x] Add ARM cross-kernel build script using a configurable upstream kernel ref.
+- [x] Add minimal Debian ARMHF rootfs build script.
+- [x] Add output manifest and checksum generation.
+- [ ] Execute the host build and inspect the resulting kernel / N9 DTB availability.
+- [ ] Validate the rootfs under QEMU user emulation.
+- [ ] Pin the resolved kernel commit and produce an SBOM.
+
+The scripts are committed under [build/](build/). The scaffold has not yet been executed; no compiled artefacts are claimed.
 
 ### M2 — Safe boot proof
 - [ ] Select the least destructive boot route supported by the exact device.
