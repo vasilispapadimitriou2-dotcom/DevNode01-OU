@@ -41,7 +41,6 @@ jobs:
       - name: Install host toolchain and QEMU binfmt
         run: |
           sudo bash mobile/nokia-n9/build/scripts/setup-host-debian.sh
-          sudo systemctl restart systemd-binfmt || true
           if [[ -e /proc/sys/fs/binfmt_misc/qemu-arm ]]; then
             echo "QEMU ARM binfmt handler is registered."
           else
