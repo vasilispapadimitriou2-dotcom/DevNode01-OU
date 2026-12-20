@@ -24,6 +24,23 @@ fi
 mkdir -p "$OUT"
 debootstrap --foreign --arch=armhf --variant=minbase "$SUITE" "$ROOTFS" "$MIRROR"
 install -D -m 0755 "$(command -v qemu-arm-static)" "$ROOTFS/usr/bin/qemu-arm-static"
+
+# Register ARMHF execution support on the x86_64 build host.
+if command -v update-binfmts >/dev/null 2>&1; then
+  update-binfmts --enable qemu-arm || true
+fi
+if [[ ! -r /proc/sys/fs/binfmt_misc/status ]]; then
+  echo "binfmt_misc is not mounted; cannot safely run ARMHF second-stage." >&2
+  exit 1
+fi
+if ! grep -q '^enabled' /proc/sys/fs/binfmt_misc/status; then
+  echo "binfmt_misc is not enabled on this host." >&2
+  exit 1
+fi
+if [[ ! -e /proc/sys/fs/binfmt_misc/qemu-arm ]]; then
+  echo "qemu-arm binfmt handler is not registered. Install/enable binfmt-support." >&2
+  exit 1
+fi
 chroot "$ROOTFS" /debootstrap/debootstrap --second-stage
 
 cat > "$ROOTFS/etc/hostname" <<'EOF'
