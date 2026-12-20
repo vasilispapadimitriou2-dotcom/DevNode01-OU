@@ -2,7 +2,7 @@
 
 **Project:** DevNode01 Mobile OS  
 **Maintainer / original project:** DevNode01 OÜ  
-**Status:** Research and bring-up planning  
+**Status:** M1 host-build scaffold committed; execution pending  
 **First legacy device target:** Nokia N9 (RM-696, codename Lankku)
 
 DevNode01 Mobile is a separate mobile operating-system workstream alongside DevNode01 PC Live. It will share project identity, release discipline, security principles and selected user-space components, but it will not assume that the PC kernel, image layout, boot chain or desktop UI can be reused on phones.
