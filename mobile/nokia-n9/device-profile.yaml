@@ -1,0 +1,48 @@
+device:
+  vendor: Nokia
+  product: N9
+  model_family: RM-696
+  codename: Lankku
+  status: research-only
+
+hardware:
+  soc: TI OMAP3630
+  cpu:
+    architecture: ARMv7
+    core: ARM Cortex-A8
+    nominal_frequency_mhz: 1000
+  ram_mb: 1024
+  display:
+    technology: AMOLED
+    size_inches: 3.9
+    resolution:
+      width: 480
+      height: 854
+  gpu:
+    vendor: Imagination Technologies
+    model: PowerVR SGX530
+    acceleration_status: unverified
+  internal_storage_variants_gb:
+    - 16
+    - 64
+
+software:
+  legacy_os: MeeGo Harmattan
+  target_userspace_arch: armhf
+  kernel_target: mainline-linux-omap3
+  device_tree: omap3-n9.dts
+  mobile_ui: undecided
+  base_distribution: undecided
+
+boot:
+  current_boot_chain: to_be_inventoried
+  alternative_boot_tooling: historical_ubiboot_references
+  destructive_flash_allowed: false
+  preserve_harmattan: true
+
+validation:
+  image_built: false
+  boot_tested: false
+  physical_device_tested: false
+  telephony_tested: false
+  graphics_acceleration_tested: false
