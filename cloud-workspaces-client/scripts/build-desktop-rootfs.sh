@@ -42,7 +42,7 @@ package_line="$(printf '%s ' "${packages[@]}")"
 echo "[desktop-rootfs] Installing the standard LXDE desktop, Firefox and networking stack"
 as_root chroot "$ROOTFS" /usr/bin/apt-get -o Acquire::Check-Valid-Until=false update
 as_root chroot "$ROOTFS" /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends $package_line
-for executable in /usr/bin/startlxde /usr/bin/lxpanel /usr/bin/pcmanfm /usr/bin/firefox-esr /usr/bin/wmctrl /usr/bin/xauth /usr/bin/openvt; do
+for executable in /usr/bin/startx /usr/bin/xinit /usr/bin/startlxde /usr/bin/lxpanel /usr/bin/pcmanfm /usr/bin/firefox-esr /usr/bin/wmctrl /usr/bin/xauth /usr/bin/openvt; do
   as_root test -x "$ROOTFS$executable" || { echo "Required LXDE/client executable is missing: $executable" >&2; exit 1; }
 done
 for executable in /usr/bin/glxinfo /usr/bin/vulkaninfo /usr/bin/vainfo; do
