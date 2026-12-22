@@ -32,6 +32,10 @@ mkdir -p /run/dbus /run/user/1000 /run/devnode01/firefox-profile
 chown -R devnode:devnode /run/user/1000 /run/devnode01
 chmod 0700 /run/user/1000 /run/devnode01
 hostname devnode01 2>/dev/null || true
+# Make the local hostname resolvable before startx asks xauth to create its cookie.
+if [ -w /etc/hosts ] && ! grep -Eq '(^|[[:space:]])devnode01([[:space:]]|$)' /etc/hosts; then
+  printf '127.0.0.1 localhost devnode01\n' >> /etc/hosts
+fi
 echo "DEVNODE01 OS · KASM CLIENT GATEWAY · 0.1.0-alpha.9" > /dev/console
 echo "x86_64 · UEFI only · non-installable · RAM overlay" > /dev/console
 echo "DEVNODE01_KASM_GATEWAY_OK" > /dev/console

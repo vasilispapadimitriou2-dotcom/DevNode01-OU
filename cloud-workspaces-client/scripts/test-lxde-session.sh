@@ -15,12 +15,18 @@ for package in lxde-core lxde-common lxterminal lxpolkit xauth wmctrl kbd; do
     exit 1
   }
 done
-for command in "window_manager=openbox-lxde" "@lxpanel --profile LXDE" "@pcmanfm --desktop --profile LXDE" "@nm-applet --indicator" "/usr/local/bin/devnode01-launch-browser"; do
+for command in "window_manager=openbox-lxde" "@lxpanel --profile LXDE" "@pcmanfm --desktop --profile LXDE" "@nm-applet --indicator"; do
   grep -Fq "$command" "$ROOTFS_BUILD" || {
     echo "Required standard LXDE session entry is missing: $command" >&2
     exit 1
   }
 done
+grep -Fq "/usr/local/bin/devnode01-launch-browser" "$SESSION"
+if grep -Fq "/usr/local/bin/devnode01-launch-browser" "$ROOTFS_BUILD"; then
+  echo "Firefox must be started by the supervised session, not LXDE autostart." >&2
+  exit 1
+fi
+grep -Fq "Hidden=true" "$ROOTFS_BUILD"
 grep -Fq '/usr/bin/startlxde' "$SESSION"
 grep -Fq 'XAUTHORITY="$XAUTHORITY"' "$SESSION"
 grep -Fq 'setpriv --reuid=devnode' "$SESSION"
@@ -40,6 +46,12 @@ grep -Fq '/usr/bin/startx /usr/local/bin/devnode-session' "$ROOT_INIT"
 grep -Fq -- '-keeptty' "$ROOT_INIT"
 grep -Fq 'xorg-session-ready' "$ROOT_INIT"
 grep -Fq 'xorg-session-ready' "$SESSION"
+grep -Fq 'LXDE_PID=$!' "$SESSION"
+grep -Fq "pgrep -u devnode -f" "$SESSION"
+grep -Fq "timeout 4s wmctrl -m" "$SESSION"
+grep -Fq "DEVNODE01_LXDE_COMPONENTS_OK" "$SESSION"
+grep -Fq "/usr/local/bin/devnode01-launch-browser" "$SESSION"
+grep -Fq "timeout 5s wmctrl -lx" "$BROWSER"
 grep -Fq 'xinit.log 2>&1' "$ROOT_INIT"
 grep -Fq 'x11-probe.log' "$ROOT_INIT"
 grep -Fq 'desktop-session-ready' "$ROOT_INIT"
@@ -55,4 +67,4 @@ if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; th
   exit 1
 fi
 echo "LXDE desktop/session regression tests: PASS"
-echo "startx-managed matching X11 cookies, group-read-only cookie access, child startx log, 180-second desktop watchdog, process snapshot and Firefox readiness checks: present"
+echo "startx-managed X11 cookies, supervised LXDE startup, bounded WM/process probes, explicit Firefox launch, Light Locker autostart suppression and 180-second watchdog: present"

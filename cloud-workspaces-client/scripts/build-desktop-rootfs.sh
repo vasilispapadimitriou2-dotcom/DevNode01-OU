@@ -101,8 +101,17 @@ as_root tee "$ROOTFS/home/devnode/.config/lxsession/LXDE/autostart" >/dev/null <
 @pcmanfm --desktop --profile LXDE
 @lxpolkit
 @nm-applet --indicator
-/usr/local/bin/devnode01-launch-browser
 AUTOSTART
+# Light Locker crashes under the minimal Live session's GLib/DBus setup and
+# is not needed for this single-user, volatile USB client. Override its XDG
+# autostart entry instead of letting it race desktop/browser initialization.
+as_root install -d -m 0755 "$ROOTFS/home/devnode/.config/autostart"
+as_root tee "$ROOTFS/home/devnode/.config/autostart/light-locker.desktop" >/dev/null <<'LOCKER'
+[Desktop Entry]
+Type=Application
+Name=Light Locker
+Hidden=true
+LOCKER
 as_root chown -R 1000:1000 "$ROOTFS/home/devnode"
 as_root rm -f "$ROOTFS/sbin/init"
 as_root install -d -m 0755 "$ROOTFS/sbin"
