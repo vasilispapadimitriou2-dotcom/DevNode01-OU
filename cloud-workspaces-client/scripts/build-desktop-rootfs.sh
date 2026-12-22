@@ -102,6 +102,21 @@ as_root tee "$ROOTFS/home/devnode/.config/lxsession/LXDE/autostart" >/dev/null <
 @lxpolkit
 @nm-applet --indicator
 AUTOSTART
+# Expose the hosted Kasm portal as an explicit user action in the LXDE menu.
+# Firefox is not part of the boot/autostart path.
+as_root install -d -m 0755 "$ROOTFS/usr/share/applications"
+as_root tee "$ROOTFS/usr/share/applications/devnode01-kasm-workspace.desktop" >/dev/null <<'PORTAL'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DevNode01 Kasm Workspace
+Comment=Open the hosted DevNode01 Kasm Workspaces portal
+Exec=/usr/local/bin/devnode01-launch-browser
+Icon=firefox-esr
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+PORTAL
 # Light Locker crashes under the minimal Live session's GLib/DBus setup and
 # is not needed for this single-user, volatile USB client. Override its XDG
 # autostart entry instead of letting it race desktop/browser initialization.
