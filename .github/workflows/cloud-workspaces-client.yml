@@ -1,0 +1,227 @@
+# Raw-image pipeline: build and validate DevNode01 OS Cloud Workspaces Client
+name: DevNode01 OS Cloud Workspaces Client
+
+on:
+  push:
+    branches:
+      - "devnode01/cloud-workspaces-client"
+    paths:
+      - "cloud-workspaces-client/**"
+      - ".github/workflows/cloud-workspaces-client.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-workspaces-client-usb-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-x86_64:
+    name: Build and preflight DevNode01 OS Cloud Workspaces Client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Validate source syntax
+        run: |
+          bash -n cloud-workspaces-client/scripts/build-raw-image.sh
+          bash -n cloud-workspaces-client/scripts/build-usb-image.sh
+          sh -n cloud-workspaces-client/initramfs/init
+          sh -n cloud-workspaces-client/desktop/root-init
+          sh -n cloud-workspaces-client/desktop/session.sh
+          sh -n cloud-workspaces-client/desktop/launch-kasm-browser.sh
+          bash -n cloud-workspaces-client/scripts/test-lxde-session.sh
+          bash -n cloud-workspaces-client/scripts/build-desktop-rootfs.sh
+          bash -n cloud-workspaces-client/scripts/generate-distribution-materials.sh
+          sh -n cloud-workspaces-client/initramfs/usr/sbin/devnode-hwdiag
+          sh -n cloud-workspaces-client/initramfs/usr/sbin/devnode-ui
+          sh -n cloud-workspaces-client/initramfs/usr/sbin/devnode-tools
+          sh -n cloud-workspaces-client/initramfs/usr/share/udhcpc/default.script
+          node --check cloud-workspaces-client/gateway/gateway.js
+          bash -n cloud-workspaces-client/scripts/test-kasm-client.sh
+          bash -n cloud-workspaces-client/scripts/smoke-test-raw-image.sh
+          python3 -m py_compile cloud-workspaces-client/scripts/validate-raw-gpt.py cloud-workspaces-client/scripts/test-gpt-validator.py
+          python3 cloud-workspaces-client/scripts/test-gpt-validator.py
+          bash cloud-workspaces-client/scripts/test-kasm-client.sh
+          bash cloud-workspaces-client/scripts/test-lxde-session.sh
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential linux-libc-dev bc bison flex libssl-dev libelf-dev dwarves cpio xz-utils curl gnupg musl-tools mtools dosfstools parted util-linux zip \
+            grub-efi-amd64-bin ca-certificates debootstrap squashfs-tools debian-archive-keyring kmod qemu-system-x86 ovmf python3-pil
+      - name: Pull pinned Syft container
+        run: docker pull anchore/syft:v1.58.0
+      - name: Collect exact GNU GRUB corresponding source
+        run: |
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          else
+            echo "Ubuntu deb822 source definition not found; cannot collect the GRUB source package." >&2
+            exit 1
+          fi
+          sudo apt-get update
+          GRUB_SOURCE_PACKAGE="$(dpkg-query -W -f='${source:Package}' grub-efi-amd64-bin)"
+          GRUB_SOURCE_VERSION="$(dpkg-query -W -f='${source:Version}' grub-efi-amd64-bin)"
+          test -n "$GRUB_SOURCE_PACKAGE" && test -n "$GRUB_SOURCE_VERSION"
+          mkdir -p cloud-workspaces-client/dist/host-source
+          (cd cloud-workspaces-client/dist/host-source && apt-get source "$GRUB_SOURCE_PACKAGE=$GRUB_SOURCE_VERSION")
+          test -n "$(find cloud-workspaces-client/dist/host-source -maxdepth 1 -name '*.dsc' -print -quit)"
+      - name: Test Kasm client boundary
+        run: |
+          bash cloud-workspaces-client/scripts/test-kasm-client.sh
+      - name: Build DevNode01 OS Cloud Workspaces Client USB image
+        env:
+          JOBS: "2"
+        run: |
+          chmod +x cloud-workspaces-client/scripts/build-raw-image.sh
+          ./cloud-workspaces-client/scripts/build-raw-image.sh
+      - name: Run QEMU UEFI USB and GUI smoke test
+        timeout-minutes: 6
+        run: |
+          chmod +x cloud-workspaces-client/scripts/smoke-test-raw-image.sh
+          IMAGE="$(find cloud-workspaces-client/dist -maxdepth 1 -type f -name 'devnode01-usb-x86_64-*.img' -print -quit)"
+          test -s "$IMAGE"
+          ./cloud-workspaces-client/scripts/smoke-test-raw-image.sh "$IMAGE"
+      - name: Summarize raw image and checksums
+        if: always()
+        run: |
+          if [[ ! -d cloud-workspaces-client/dist ]]; then
+            echo "Build did not reach artifact generation; see the failing validation/build step above." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          IMAGE="$(find cloud-workspaces-client/dist -maxdepth 1 -type f -name '*.img' -print -quit)"
+          if [[ -n "$IMAGE" && -s "$IMAGE" ]]; then
+            IMAGE_ZIP="${IMAGE}.zip"
+            {
+              echo "## DevNode01 OS Cloud Workspaces Client image"
+              echo "- File: $(basename "$IMAGE")"
+              echo "- Raw image size: $(stat -c '%s bytes' "$IMAGE")"
+              if [[ -s "$IMAGE.sha256" ]]; then echo "- Raw SHA-256: $(cut -d' ' -f1 "$IMAGE.sha256")"; fi
+              if [[ -s "$IMAGE_ZIP" ]]; then echo "- ZIP size: $(stat -c '%s bytes' "$IMAGE_ZIP")"; fi
+              if [[ -s "$IMAGE_ZIP.sha256" ]]; then echo "- ZIP SHA-256: $(cut -d' ' -f1 "$IMAGE_ZIP.sha256")"; fi
+              echo "- Kasm portal target: https://devnode01.papadimitriou.pro"
+              if [[ -s cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log ]] && \
+                 grep -q "DEVNODE01_BROWSER_WINDOW_OK" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log && \
+                 [[ -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png ]] && \
+                 [[ -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256 ]]; then
+                echo "- QEMU UEFI/OVMF GUI smoke test: PASS (Xorg, LXDE, Firefox X11 window and validated PNG screenshot)"
+                echo "- GUI screenshot: devnode01-alpha9-qemu-gui.png"
+                echo "- GUI screenshot SHA-256: $(cut -d' ' -f1 cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256)"
+              else
+                echo "- QEMU UEFI/OVMF GUI smoke test: NOT PASSED (see Actions logs)"
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No raw image was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload image and validation material
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: devnode01-os-cloud-workspaces-client
+          path: |
+            cloud-workspaces-client/dist/*.img.zip
+            cloud-workspaces-client/dist/*.img.zip.sha256
+            cloud-workspaces-client/dist/*.sha256
+            cloud-workspaces-client/dist/source-archives.sha256
+            cloud-workspaces-client/dist/kasm-client-config.txt
+            cloud-workspaces-client/dist/devnode01-initramfs.spdx.json
+            cloud-workspaces-client/dist/devnode01-boot-media.spdx.json
+            cloud-workspaces-client/dist/build-info.txt
+            cloud-workspaces-client/dist/kernel-x86_64.config
+            cloud-workspaces-client/dist/busybox.config
+            cloud-workspaces-client/dist/rootfs.squashfs.sha256
+            cloud-workspaces-client/dist/initramfs-archive.list
+            cloud-workspaces-client/dist/desktop-packages.txt
+            cloud-workspaces-client/dist/debian-packages.tsv
+            cloud-workspaces-client/dist/debian-source-index.tsv
+            cloud-workspaces-client/dist/firmware-packages.tsv
+            cloud-workspaces-client/dist/devnode01.spdx.json
+            cloud-workspaces-client/dist/debian-copyright-files.tar.gz
+            cloud-workspaces-client/dist/debian-common-licenses.tar.gz
+            cloud-workspaces-client/dist/debian-extra-license-notices.tar.gz
+            cloud-workspaces-client/dist/source-bundle.tar.gz
+            cloud-workspaces-client/dist/source-bundle.tar.gz.sha256
+            cloud-workspaces-client/dist/source-bundle.sha256
+            cloud-workspaces-client/dist/COMPLIANCE-STATUS.md
+            cloud-workspaces-client/dist/compliance-summary.txt
+            cloud-workspaces-client/dist/THIRD_PARTY_NOTICES.md
+            cloud-workspaces-client/dist/PUBLIC-EVALUATION-NOTICE.md
+            cloud-workspaces-client/dist/usb-image-layout.txt
+            cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
+            cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png
+            cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish Cloud Workspaces Client alpha draft release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/devnode01/cloud-workspaces-client'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: devnode01-cloud-workspaces-client-alpha.9-run-${{ github.run_number }}
+        run: |
+          set -Eeuo pipefail
+          IMAGE_ZIP="$(find cloud-workspaces-client/dist -maxdepth 1 -type f -name '*.img.zip' -print -quit)"
+          test -s "$IMAGE_ZIP"
+          test -s "$IMAGE_ZIP.sha256"
+          test -s cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
+          grep -q "DEVNODE01_BROWSER_WINDOW_OK" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
+          test -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png
+          test -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256
+          assets=(
+            "$IMAGE_ZIP"
+            "$IMAGE_ZIP.sha256"
+            "${IMAGE_ZIP%.zip}.sha256"
+            cloud-workspaces-client/dist/build-info.txt
+            cloud-workspaces-client/dist/kasm-client-config.txt
+            cloud-workspaces-client/dist/usb-image-layout.txt
+            cloud-workspaces-client/dist/devnode01.spdx.json
+            cloud-workspaces-client/dist/devnode01-initramfs.spdx.json
+            cloud-workspaces-client/dist/devnode01-boot-media.spdx.json
+            cloud-workspaces-client/dist/debian-packages.tsv
+            cloud-workspaces-client/dist/debian-source-index.tsv
+            cloud-workspaces-client/dist/firmware-packages.tsv
+            cloud-workspaces-client/dist/debian-copyright-files.tar.gz
+            cloud-workspaces-client/dist/debian-common-licenses.tar.gz
+            cloud-workspaces-client/dist/debian-extra-license-notices.tar.gz
+            cloud-workspaces-client/dist/source-bundle.tar.gz
+            cloud-workspaces-client/dist/source-bundle.tar.gz.sha256
+            cloud-workspaces-client/dist/source-bundle.sha256
+            cloud-workspaces-client/dist/COMPLIANCE-STATUS.md
+            cloud-workspaces-client/dist/compliance-summary.txt
+            cloud-workspaces-client/dist/THIRD_PARTY_NOTICES.md
+            cloud-workspaces-client/dist/PUBLIC-EVALUATION-NOTICE.md
+            cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
+            cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png
+            cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset" || { echo "Required release file missing: $asset" >&2; exit 1; }
+          done
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          DevNode01 OS Cloud Workspaces Client 0.1.0-alpha.9 engineering preview.
+
+          This is a draft engineering release for validation. The repository is public; the draft itself is not a published stable release. The image is a non-installable x86_64 UEFI Live client. It contains no local AI model, Athena inference server or provider API key. Athena is intended to run in a separate Kasm Workspace.
+
+          CI boots the actual raw USB image in QEMU with OVMF UEFI firmware and USB mass-storage transport. The smoke test requires the Live root, Kasm gateway, X11 authorization, Xorg, LXDE window manager/panel/desktop and a real Firefox X11 window; the serial log and non-black PNG screenshot are attached as evidence. QEMU does not replace physical USB, Intel/AMD GPU, Vulkan or live Kasm validation.
+
+          ## Intel graphics and acceleration
+          The image includes Linux i915 and Xe kernel modules, Mesa OpenGL/EGL/GBM, Mesa Vulkan (Intel ANV on supported generations), Intel Media Driver VA-API, legacy i965 VA-API, and Intel graphics firmware. Intel Wi-Fi and Bluetooth firmware are also included; the built-in Intel Wi-Fi driver receives its firmware from the early initramfs. Hardware Vulkan support depends on the exact GPU generation. Lavapipe is a CPU software fallback and is not hardware acceleration.
+
+          ## Licensing and attribution
+          Original DevNode01 materials are not granted a blanket open-source licence. Third-party components remain under their respective licences. The Linux kernel/i915/Xe code is GPL-2.0-only; Mesa is primarily MIT but has component-specific licensing; Intel Media Driver is MIT with portions under BSD-3-Clause. The included Intel and AMD vendor firmware packages are in Debian non-free-firmware and carry package/file-specific terms; they are not represented as GPL or generally open-source firmware.
+
+          This draft release attaches SPDX SBOMs, exact Debian package/source indexes, firmware-packages.tsv, Debian copyright-file and common-license archives, the third-party notice, compliance status and source materials. Automated inventories are technical evidence, not a legal certification; review the per-package/per-file terms before redistribution.
+          NOTES
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "DevNode01 OS Cloud Workspaces Client 0.1.0-alpha.9 (draft build)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

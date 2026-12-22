@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOTFS_BUILD="$PROJECT_DIR/scripts/build-desktop-rootfs.sh"
+ROOT_INIT="$PROJECT_DIR/desktop/root-init"
+SESSION="$PROJECT_DIR/desktop/session.sh"
+BROWSER="$PROJECT_DIR/desktop/launch-kasm-browser.sh"
+SMOKE="$PROJECT_DIR/scripts/smoke-test-raw-image.sh"
+for path in "$ROOTFS_BUILD" "$ROOT_INIT" "$SESSION" "$BROWSER" "$SMOKE"; do
+  test -s "$path" || { echo "Missing LXDE runtime/test file: $path" >&2; exit 1; }
+done
+for package in lxde-core lxde-common lxterminal lxpolkit xauth wmctrl kbd; do
+  grep -Eq "(^|[[:space:]])${package}([[:space:]]|$)" "$ROOTFS_BUILD" || {
+    echo "Required desktop package is missing from rootfs build: $package" >&2
+    exit 1
+  }
+done
+for command in "window_manager=openbox-lxde" "@lxpanel --profile LXDE" "@pcmanfm --desktop --profile LXDE" "@nm-applet --indicator" "/usr/local/bin/devnode01-launch-browser"; do
+  grep -Fq "$command" "$ROOTFS_BUILD" || {
+    echo "Required standard LXDE session entry is missing: $command" >&2
+    exit 1
+  }
+done
+grep -Fq '/usr/bin/startlxde' "$SESSION"
+grep -Fq 'XAUTHORITY="$XAUTHORITY"' "$SESSION"
+grep -Fq 'setpriv --reuid=devnode' "$SESSION"
+grep -Fq 'xset q' "$SESSION"
+grep -Fq 'timeout 10s' "$SESSION"
+grep -Fq 'xauth -f "$XAUTHORITY" add' "$ROOT_INIT"
+grep -Fq 'ensure_char_device /dev/tty0 4 0' "$ROOT_INIT"
+grep -Fq 'ensure_char_device /dev/tty1 4 1' "$ROOT_INIT"
+grep -Fq 'openvt -c 1 -f -s -w -- /bin/sh -c' "$ROOT_INIT"
+grep -Fq '/usr/bin/xinit /usr/local/bin/devnode-session' "$ROOT_INIT"
+grep -Fq -- '-keeptty' "$ROOT_INIT"
+grep -Fq 'xorg-session-ready' "$ROOT_INIT"
+grep -Fq 'xorg-session-ready' "$SESSION"
+grep -Fq 'xinit.log 2>&1' "$ROOT_INIT"
+grep -Fq 'x11-probe.log' "$ROOT_INIT"
+grep -Fq 'desktop-session-ready' "$ROOT_INIT"
+grep -Fq 'sleep 180' "$ROOT_INIT"
+grep -Fq 'ps -ef' "$ROOT_INIT"
+grep -Fq 'desktop-session-ready' "$BROWSER"
+grep -Fq '/usr/bin/openvt' "$ROOTFS_BUILD"
+grep -Fq 'DEVNODE01_LXDE_COMPONENTS_OK' "$BROWSER"
+grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$BROWSER"
+grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$SMOKE"
+if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; then
+  echo "Old hand-assembled Openbox/tint2 session is still present." >&2
+  exit 1
+fi
+echo "LXDE desktop/session regression tests: PASS"
+echo "X11 auth timeout, child xinit log, 180-second desktop watchdog, process snapshot and Firefox readiness checks: present"

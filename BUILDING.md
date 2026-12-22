@@ -1,49 +1,32 @@
-# Building DevNode01 OS
+# Building DevNode01 OS Cloud Workspaces Client
 
-This guide describes the alpha.5 source build path. Build #112 is a UEFI x86_64 removable-media engineering preview.
+## Host and dependencies
 
-## Host requirements
+The documented builder is Ubuntu 24.04 x86_64. The GitHub Actions workflow installs the complete build toolchain and is the reference CI path.
 
-The documented build environment is Ubuntu 24.04 x86_64 with an Internet connection for retrieving pinned source archives, package snapshots and model assets. The build requires a working C/C++ toolchain, kernel build dependencies, GRUB EFI tools, filesystem/image utilities, QEMU/OVMF, Go, Python 3, Git, CMake, debootstrap and SquashFS tools.
-
-Install the dependencies listed in [devnode01/README.md](devnode01/README.md). Package names may change across Ubuntu releases; use the documented host version when reproducing alpha.5.
-
-## Build
-
-From the repository root:
+For a local build, install the dependencies listed in [cloud-workspaces-client/README.md](cloud-workspaces-client/README.md), then run:
 
 ```sh
-cd devnode01
+cd cloud-workspaces-client
 JOBS=2 ./scripts/build-raw-image.sh
+./scripts/smoke-test-raw-image.sh ./dist/devnode01-usb-x86_64-0.1.0-alpha.9.img
 ```
 
-The build script verifies pinned source inputs and checksums, configures and builds the kernel and supporting userspace, assembles the desktop root from the documented Debian Trixie snapshot, creates the Live image and writes build metadata under `devnode01/dist/`.
+The build verifies the pinned Linux kernel signature and BusyBox checksum, builds the kernel and generic hardware modules, creates the Debian Trixie LXDE root, generates SPDX/copyright/source materials and writes a raw GPT/FAT32 UEFI USB image with SHA-256 checksums.
 
-## Validation
+## CI release gates
 
-Run the repository's available tests and image smoke test:
+The workflow `.github/workflows/cloud-workspaces-client.yml` is scoped to the `devnode01/cloud-workspaces-client` branch. It must pass:
 
-```sh
-bash -n scripts/build-raw-image.sh
-bash -n scripts/smoke-test-raw-image.sh
-python3 scripts/test-gpt-validator.py
-```
+1. Shell/JavaScript/Python syntax and GPT/client-boundary tests.
+2. Kernel/source verification and raw IMG construction.
+3. GPT, EFI, FAT32 and embedded boot-file checks.
+4. QEMU/OVMF UEFI USB boot with an actual Firefox X11 window.
+5. Validated non-black PNG screenshot and SHA-256.
+6. SPDX SBOMs, Debian package/source indexes, firmware package inventory and copyright/license archives.
 
-After a successful build, run:
+The Draft Release step is gated on all image, GUI and compliance assets being present. QEMU does not replace physical PC/GPU or live Kasm acceptance.
 
-```sh
-./scripts/smoke-test-raw-image.sh
-```
+## Safety
 
-The recorded Build #112 validation passed in QEMU/OVMF. That is not equivalent to physical hardware certification.
-
-## Important limits
-
-- Build #112 targets x86_64 UEFI removable media.
-- It is not a disk installer and must not be written to a host internal disk.
-- Physical HP t630 and wider reference-PC testing remain outstanding.
-- The model binary and generated image are not stored in this source repository.
-- Reproducibility requires the exact pinned source inputs, package snapshot, toolchain and model asset checksum recorded by the build metadata.
-- Before redistributing a built image, complete the SPDX SBOM, package and firmware licence audit, model licence review, attribution checks and corresponding-source obligations.
-
-Review [PUBLIC-NOTICE.md](PUBLIC-NOTICE.md) and [devnode01/THIRD_PARTY_NOTICES.md](devnode01/THIRD_PARTY_NOTICES.md) before using or redistributing outputs.
+The product is a non-installable Live USB client. Writing the raw image overwrites the selected USB drive. Verify the device by model and capacity; never select the host's internal system disk. No support for Legacy BIOS, ARM64 or 32-bit UEFI is claimed.

@@ -1,85 +1,33 @@
-# DevNode01 OS — Linux PC Live Operating System with Athena AI
+# DevNode01 OS Cloud Workspaces Client
 
-![Official DevNode01 OÜ logo](assets/devnode01-logo.webp)
+**DevNode01 OS Cloud Workspaces Client** is the dedicated x86_64 UEFI Live thin client for the hosted Kasm Workspaces service at <https://devnode01.papadimitriou.pro>.
 
-**Created and developed by DevNode01 OÜ**  
-**Product:** DevNode01 PC Live  
-**Current engineering pre-release:** 0.1.0-alpha.5 — Build #112  
-**Official website:** https://devnode01.odoo.com  
-**Source repository:** https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU
+## Current branch and release
 
-DevNode01 is an independently developed x86_64 Linux PC Live operating-system project. It is designed to boot from removable USB media on 64-bit UEFI PCs and provides a lightweight graphical desktop with a custom DevNode01 interface and Athena local-AI integration.
+- Branch: `devnode01/cloud-workspaces-client`
+- Engineering release: `0.1.0-alpha.9`
+- Target: x86_64 PC, 64-bit UEFI removable USB
+- Desktop: Debian Trixie LXDE, Xorg and Firefox ESR
+- Storage: read-only SquashFS with RAM-backed OverlayFS; no installer
+- Graphics: Intel i915/Xe, Mesa OpenGL/Vulkan ANV and VA-API stack; AMD/NVIDIA modules remain available subject to hardware/firmware support
+- AI boundary: **no local model, inference server or Athena daemon**. Athena is intended to run in a separately deployed Kasm Workspace.
 
-The original DevNode01 project work includes its custom kernel configuration, boot and initramfs integration, RAM-backed Live runtime, desktop gateway, user interface, Athena integration, source-build Software Center, product configuration and build orchestration. The graphical root filesystem uses selected Debian Trixie binary packages from a fixed snapshot for hardware, browser and development-tool components. DevNode01 is not a renamed Debian desktop ISO or a Debian Live image.
+The source and build pipeline are under [cloud-workspaces-client/](cloud-workspaces-client/). Read its [technical README](cloud-workspaces-client/README.md), [release gates](cloud-workspaces-client/docs/RELEASE-GATES.md), [public notice](cloud-workspaces-client/PUBLIC-NOTICE.md) and [third-party notices](cloud-workspaces-client/THIRD_PARTY_NOTICES.md).
 
-## Mobile development
+## Build and validate
 
-DevNode01 Mobile is a separate development workstream for mobile phones. The first legacy-device research target is the Nokia N9 (RM-696 / Lankku), while Nura is being evaluated as an upstream reference for modern supported Linux phones. The Nokia N9 is not currently listed on Nura's installation page; do not confuse it with the Nokia N900.
+The dedicated GitHub Actions workflow runs source syntax and boundary tests, builds the raw USB image, validates GPT/EFI/FAT32 layout, boots the image in QEMU/OVMF through USB mass-storage, captures and validates a non-black GUI screenshot, and only then creates a Draft Release with checksums, SPDX inventories, firmware package records and source materials.
 
-The mobile work is currently at the research and device-bring-up planning stage. No mobile image has been built or flashed. See [Mobile development overview](mobile/README.md), [upstream research](mobile/UPSTREAM-RESEARCH.md), and the [Nokia N9 port plan](mobile/nokia-n9/README.md).
+Open the [Cloud Workspaces Client workflow](https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/actions/workflows/cloud-workspaces-client.yml).
 
-## Download the latest DevNode01 PC Live build
+A successful QEMU test validates the virtualized boot/desktop path only. Physical Intel/AMD GPU, Wi-Fi, display, input and live Kasm acceptance are still required before promotion beyond alpha.
 
-**Version:** 0.1.0-alpha.5  
-**Build:** #112  
-**Release date:** 19 December 2026  
-**Target:** x86_64 PC with 64-bit UEFI firmware  
-**Format:** Compressed ZIP containing a raw GPT USB disk image  
-**ZIP size:** 1,817,489,593 bytes (about 1.82 GB)
+## Legacy project scope
 
-- **[Open the DevNode01-OU GitHub release](https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/releases/tag/v0.1.0-alpha.5-build112)**
-- **[Download the Build #112 USB image ZIP](https://github.com/vasilispapadimitriou2-dotcom/ChonOS/releases/download/v0.1.0-alpha.5-build112/devnode01-usb-x86_64-0.1.0-alpha.5.img.zip)**
-- [Download the ZIP SHA-256 checksum](https://github.com/vasilispapadimitriou2-dotcom/ChonOS/releases/download/v0.1.0-alpha.5-build112/devnode01-usb-x86_64-0.1.0-alpha.5.img.zip.sha256)
-- [View the original Build #112 release and build evidence](https://github.com/vasilispapadimitriou2-dotcom/ChonOS/releases/tag/v0.1.0-alpha.5-build112)
-- [View GitHub Actions workflow run #112](https://github.com/vasilispapadimitriou2-dotcom/ChonOS/actions/runs/50336612585)
-
-The release entry in this repository is the DevNode01 project release announcement. The large prebuilt image remains hosted at its original build-release location in the ChonOS repository; it is linked here rather than duplicated or repackaged.
-
-## Build #112 features
-
-- x86_64 PC Live boot from removable USB media using GPT and a FAT32 EFI System Partition.
-- Read-only SquashFS system root with a RAM-backed OverlayFS session.
-- Xorg and Openbox lightweight graphical desktop.
-- Custom DevNode01 / Athena interface.
-- Firefox ESR kiosk session.
-- Local Athena inference using llama.cpp and the Llama 3.2 1B Instruct model.
-- Source-build Software Center with a constrained build workflow.
-
-## Compatibility and validation
-
-Build #112 targets x86_64 PCs with 64-bit UEFI firmware. Legacy BIOS, 32-bit UEFI, ARM64, Secure Boot, installation to internal storage, persistent disk installation and a Server edition are not supported by this build.
-
-The engineering image passed the documented QEMU/OVMF UEFI USB boot smoke test. Physical HP t630 validation and broader real-hardware testing are not yet certified. QEMU success does not guarantee compatibility with every physical PC.
-
-This is an experimental engineering preview, not a production-ready operating system. Do not use it for critical workloads, regulated systems, security-sensitive operations or irreplaceable data.
-
-## Build from source
-
-See [BUILDING.md](BUILDING.md) and the source tree under [devnode01/](devnode01/). Build prerequisites, pinned upstream inputs and output validation are documented there. The repository does not include the prebuilt Build #112 disk image or bundled model binary.
-
-## Documentation
-
-- [Build instructions](BUILDING.md)
-- [Technical overview](devnode01/README.md)
-- [Architecture](devnode01/docs/ARCHITECTURE.md)
-- [Release gates and validation](devnode01/docs/RELEASE-GATES.md)
-- [Copyright and ownership](COPYRIGHT.md)
-- [Proprietary source notice](LICENSE)
-- [Public use and safety notice](PUBLIC-NOTICE.md)
-- [Third-party notices](devnode01/THIRD_PARTY_NOTICES.md)
-- [SBOM status and release compliance gate](SBOM-STATUS.md)
-- [Security policy](SECURITY.md)
-- [Privacy statement](PRIVACY.md)
-- [Release notes](RELEASE-NOTES.md)
+The repository's original `main` branch retains the older DevNode01 PC Live alpha.5 project and separate mobile/Nokia workstreams. That legacy build included local Athena components and is **not** the Cloud Workspaces Client described by this branch. This branch is the dedicated Kasm-only client edition; do not use the legacy alpha.5 image as its release artifact.
 
 ## Ownership and licensing
 
-Original DevNode01-specific code, documentation, interface assets, product identity and branding are created and maintained by DevNode01 OÜ and are reserved to the extent the company holds the relevant rights. **All Rights Reserved** applies only to original DevNode01 materials. It does not replace, override or restrict any third-party licence. See [COPYRIGHT.md](COPYRIGHT.md), [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](devnode01/THIRD_PARTY_NOTICES.md).
+Original DevNode01 materials remain subject to the proprietary-source notice and the applicable ownership documentation. Third-party components retain their own licences. Selected Intel/AMD firmware comes from Debian's `non-free-firmware` component and remains subject to package/file-specific redistribution terms. The build's SPDX and copyright files are technical inventories, not a legal certification.
 
-Public visibility of this repository does not grant a general licence to copy, modify, redistribute, sublicense, sell or create derivative products from original DevNode01 materials. Third-party components remain governed by their own licences.
-
-## Safe-use warning
-
-This is a Live USB engineering image, not an installer. Writing a raw image to a USB drive overwrites that USB drive. Verify the target device by model, capacity and device path; never select the host computer's internal SSD or system disk. Back up the target USB drive first.
-
-The prebuilt image and bundled AI model are not approved by this repository notice for general mirroring, commercial redistribution or repackaging. Read [PUBLIC-NOTICE.md](PUBLIC-NOTICE.md) and [THIRD_PARTY_NOTICES.md](devnode01/THIRD_PARTY_NOTICES.md) before redistribution or commercial use.
+This is experimental software, not production-certified. Writing its raw image overwrites the selected USB device; never select the host's internal SSD.

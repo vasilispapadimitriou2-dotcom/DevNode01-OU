@@ -1,0 +1,45 @@
+#!/bin/sh
+# Read-only local system and network diagnostics for the DevNode01 Kasm client.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+section() { printf '\n==== %s ====\n' "$1"; }
+overview() {
+  section "DevNode01 Kasm Client Gateway"
+  cat /etc/os-release 2>/dev/null
+  printf '\nKernel: '; uname -a
+  printf '\nUptime: '; cat /proc/uptime 2>/dev/null
+  section "CPU"
+  grep -m 2 -E '^(model name|Hardware|Processor|cpu MHz)[[:space:]]*:' /proc/cpuinfo 2>/dev/null || true
+  section "Memory"
+  grep -E '^(MemTotal|MemFree|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo 2>/dev/null || true
+  section "Network"
+  if command -v ip >/dev/null 2>&1; then ip -brief address 2>&1; ip route 2>&1; else cat /proc/net/dev 2>/dev/null; fi
+  echo "Kasm portal: https://devnode01.papadimitriou.pro"
+  echo "Athena AI is hosted in a Kasm Workspace; no local model is installed."
+}
+network() {
+  section "Network center"
+  if command -v ip >/dev/null 2>&1; then ip link show 2>&1; ip address show 2>&1; ip route show 2>&1; else cat /proc/net/dev 2>/dev/null; fi
+  if [ -r /etc/resolv.conf ]; then section "DNS"; cat /etc/resolv.conf; fi
+  echo "Use the NetworkManager tray icon to configure Ethernet or Wi-Fi."
+}
+storage() {
+  section "Storage inventory — read-only"
+  cat /proc/partitions 2>/dev/null
+  for dev in /sys/class/block/*; do
+    [ -e "$dev" ] || continue
+    name=$(basename "$dev"); sectors=unknown; removable=unknown
+    [ -r "$dev/size" ] && sectors=$(cat "$dev/size")
+    [ -r "$dev/removable" ] && removable=$(cat "$dev/removable")
+    printf '%-16s sectors=%-12s removable=%s\n' "$name" "$sectors" "$removable"
+  done
+  echo "No partitioning, formatting or internal-disk installation is provided."
+}
+case "$1" in
+  overview|status) overview ;;
+  network) network ;;
+  storage) storage ;;
+  hwdiag) /usr/sbin/devnode-hwdiag ;;
+  help|-h|--help) echo "Usage: devnode-tools [overview|network|storage|hwdiag]" ;;
+  *) echo "Unknown DevNode tool: $1" >&2; exit 2 ;;
+esac

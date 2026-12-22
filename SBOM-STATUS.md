@@ -1,25 +1,12 @@
-# Software Bill of Materials (SBOM) status
+# SBOM and third-party compliance status — Cloud Workspaces Client
 
-**Status:** Pending — no complete release SBOM is published yet.  
-**Product:** DevNode01 PC Live 0.1.0-alpha.5 — Build #112
+**Product:** DevNode01 OS Cloud Workspaces Client 0.1.0-alpha.9  
+**Release status:** Engineering preview; no legal certification.
 
-This repository publishes the DevNode01 source tree and project documentation. It does not include the prebuilt Build #112 disk image, the bundled GGUF model binary or generated build output. A complete SBOM must describe the exact contents of a specific build artifact; a partial source-tree inventory must not be presented as a complete image SBOM.
+The dedicated build under `cloud-workspaces-client/` generates per-build SPDX inventories for the Debian desktop root, initramfs and UEFI boot media; exact Debian binary/source package indexes; `firmware-packages.tsv`; Debian copyright and common-license archives; source materials and SHA-256 checksums.
 
-## Required inputs before publishing an image SBOM
+The selected firmware packages include Intel graphics, Intel Wi-Fi, Intel miscellaneous and AMD graphics firmware from Debian's `non-free-firmware` repository component. Firmware is binary vendor material subject to package/file-specific redistribution terms and is not licensed under the Linux kernel GPL merely because a kernel driver loads it.
 
-1. The exact installed package manifest generated for the image, including package names, versions, architectures, repositories and source package references.
-2. Exact hashes and provenance for every downloaded source archive, binary package, firmware package, bootloader, kernel module and generated component.
-3. The full set of applicable licence texts, copyright notices and redistribution conditions.
-4. Corresponding source and source-offer information where required by third-party licences.
-5. The exact model identifier, quantization, source/distributor, checksum, licence and required attribution for the Llama 3.2 model asset.
-6. Build provenance linking the SBOM to the source commit, builder workflow, toolchain, package snapshot, configuration and final image checksum.
+The Intel graphics stack includes Linux `i915` and `xe` modules, Mesa OpenGL/EGL/GBM and Vulkan ANV where supported, Intel Media Driver VA-API and legacy i965 VA-API. Mesa has component-specific licensing; the exact Debian copyright files are part of each build output.
 
-## Current known inventory
-
-See [THIRD_PARTY_NOTICES.md](devnode01/THIRD_PARTY_NOTICES.md) for the preliminary known component inventory and outstanding licence review. The build process records a package manifest and checksums under `devnode01/dist/`; those generated release records are intentionally excluded from Git.
-
-## Release gate
-
-Do not publish or commercially redistribute the prebuilt ISO/IMG or bundled model as a generally reusable download until an accurate machine-readable SBOM (SPDX or another explicitly identified supported format), the required notices, redistribution rights and corresponding-source obligations have been reviewed for that exact artifact.
-
-This status page is a transparent compliance checklist. It is not itself an SBOM and does not certify third-party licence compliance.
+The per-build SBOM and licence archives must be retained with the matching IMG and checksums. Automated inventories are technical evidence only. They do not replace file-level licence review, source-offer compliance, legal review or physical hardware acceptance.

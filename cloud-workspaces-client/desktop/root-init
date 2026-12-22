@@ -1,0 +1,156 @@
+#!/bin/sh
+# DevNode01 Kasm Client Gateway PID 1 after switch_root.
+# USB-only Live client: no local AI, app server, installer or persistent disk writes.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH HOME=/root TERM=linux
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /dev/pts /run /tmp
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+ensure_char_device() {
+  node="$1"; major_number="$2"; minor_number="$3"; mode="$4"
+  if [ ! -c "$node" ]; then rm -f "$node" 2>/dev/null || true; mknod "$node" c "$major_number" "$minor_number" 2>/dev/null || true; fi
+  if [ -c "$node" ]; then chmod "$mode" "$node" 2>/dev/null || true; fi
+}
+chmod 0755 /dev 2>/dev/null || true
+ensure_char_device /dev/null 1 3 0666
+ensure_char_device /dev/zero 1 5 0666
+ensure_char_device /dev/full 1 7 0666
+ensure_char_device /dev/random 1 8 0666
+ensure_char_device /dev/urandom 1 9 0666
+ensure_char_device /dev/tty 5 0 0666
+ensure_char_device /dev/console 5 1 0600
+# Create the Linux virtual-terminal nodes used by Xorg and openvt. devtmpfs
+# normally supplies them when CONFIG_VT is enabled; create them defensively.
+ensure_char_device /dev/tty0 4 0 0620
+ensure_char_device /dev/tty1 4 1 0620
+if [ -c /dev/null ]; then echo "DEVNODE01_DEVICE_NODES_OK" > /dev/console; fi
+mount -t tmpfs -o mode=0755,size=512M tmpfs /run 2>/dev/null || true
+mount -t tmpfs -o mode=1777,size=512M tmpfs /tmp 2>/dev/null || true
+mkdir -p /run/dbus /run/user/1000 /run/devnode01/firefox-profile
+chown -R devnode:devnode /run/user/1000 /run/devnode01
+chmod 0700 /run/user/1000 /run/devnode01
+hostname devnode01 2>/dev/null || true
+echo "DEVNODE01 OS · KASM CLIENT GATEWAY · 0.1.0-alpha.9" > /dev/console
+echo "x86_64 · UEFI only · non-installable · RAM overlay" > /dev/console
+echo "DEVNODE01_KASM_GATEWAY_OK" > /dev/console
+echo "DEVNODE01_KASM_PORTAL_URL=https://devnode01.papadimitriou.pro" > /dev/console
+echo "No local AI model, inference server, Athena bridge or API credentials are included." > /dev/console
+# Bring up device management and networking without requiring an Internet link.
+if command -v systemd-udevd >/dev/null 2>&1; then
+  systemd-udevd --daemon >/run/devnode01/udev.log 2>&1 || true
+  udevadm trigger --action=add >/run/devnode01/udev-trigger.log 2>&1 || true
+  udevadm settle --timeout=10 >/run/devnode01/udev-settle.log 2>&1 || true
+fi
+if command -v lspci >/dev/null 2>&1; then lspci -nnk > /run/devnode01/pci-drivers.log 2>&1 || true; fi
+if command -v lsusb >/dev/null 2>&1; then lsusb -t > /run/devnode01/usb-drivers.log 2>&1 || true; fi
+if command -v dbus-daemon >/dev/null 2>&1; then
+  dbus-daemon --system --fork >/run/devnode01/dbus-system.log 2>&1 || true
+  setpriv --reuid=devnode --regid=devnode --init-groups -- env HOME=/home/devnode XDG_RUNTIME_DIR=/run/user/1000 \
+    dbus-daemon --session --address=unix:path=/run/user/1000/bus --fork >/run/devnode01/dbus-session.log 2>&1 || true
+fi
+if command -v NetworkManager >/dev/null 2>&1; then NetworkManager --no-daemon >/run/devnode01/network-manager.log 2>&1 & fi
+# The X server starts as root, while LXDE and Firefox run as devnode. Share a
+# temporary, group-readable X11 cookie instead of dropping XAUTHORITY at setpriv.
+dump_graphical_diagnostics() {
+  echo "DEVNODE01_GRAPHICAL_DIAGNOSTICS_BEGIN" > /dev/console
+  {
+    for connector in /sys/class/drm/card*-*; do
+      [ -d "$connector" ] || continue
+      echo "--- $connector ---"
+      [ -r "$connector/status" ] && cat "$connector/status"
+      [ -r "$connector/enabled" ] && cat "$connector/enabled"
+      [ -r "$connector/modes" ] && cat "$connector/modes"
+    done
+  } > /run/devnode01/drm-status.log 2>&1 || true
+  if command -v dmesg >/dev/null 2>&1; then
+    dmesg 2>/dev/null | grep -Ei 'drm|firmware|amdgpu|radeon|i915|simpledrm|vga' > /run/devnode01/display-kernel.log || true
+  fi
+  for diagnostic in \
+    /run/devnode01/drm-status.log \
+    /run/devnode01/display-kernel.log \
+    /run/devnode01/openvt.log \
+    /run/devnode01/xinit.log \
+    /run/devnode01/x11-probe.log \
+    /run/devnode01/wm-check.log \
+    /run/devnode01/lxde-browser.log \
+    /run/devnode01/lxde-processes.log; do
+    if [ -s "$diagnostic" ]; then
+      echo "--- $diagnostic ---" > /dev/console
+      tail -n 120 "$diagnostic" > /dev/console 2>/dev/null || cat "$diagnostic" > /dev/console 2>/dev/null || true
+    fi
+  done
+  if [ -e "$XAUTHORITY" ]; then
+    echo "--- X11 authorization file ---" > /dev/console
+    ls -l "$XAUTHORITY" > /dev/console 2>&1 || true
+  fi
+  if command -v id >/dev/null 2>&1; then id devnode > /dev/console 2>&1 || true; fi
+  if command -v ps >/dev/null 2>&1; then
+    echo "--- process snapshot ---" > /dev/console
+    ps -ef > /dev/console 2>&1 || true
+  fi
+  if [ -s /run/devnode01/Xorg.0.log ]; then
+    echo "--- last 120 lines of Xorg.0.log ---" > /dev/console
+    tail -n 120 /run/devnode01/Xorg.0.log > /dev/console 2>&1 || true
+  fi
+  echo "DEVNODE01_GRAPHICAL_DIAGNOSTICS_END" > /dev/console
+}
+if command -v xinit >/dev/null 2>&1 && command -v xauth >/dev/null 2>&1 && \
+   command -v mcookie >/dev/null 2>&1 && [ -x /usr/bin/startlxde ]; then
+  DISPLAY=:0
+  XAUTHORITY=/run/devnode01/Xauthority
+  export DISPLAY XAUTHORITY
+  rm -f "$XAUTHORITY"
+  COOKIE="$(mcookie)"
+  if [ -n "$COOKIE" ] && xauth -f "$XAUTHORITY" add "$DISPLAY" . "$COOKIE"; then
+    chown root:devnode "$XAUTHORITY"
+    chmod 0640 "$XAUTHORITY"
+    rm -f /run/devnode01/xorg-session-ready /run/devnode01/desktop-session-ready
+    echo "Starting standard LXDE desktop on Linux VT1..." > /dev/console
+    echo "DEVNODE01_X11_AUTH_READY" > /dev/console
+    if command -v openvt >/dev/null 2>&1 && [ -c /dev/tty1 ]; then
+      # PID 1 has no controlling terminal. openvt creates a real VT session.
+      # Keep child xinit stdout/stderr in its own file; openvt.log alone only
+      # captures the openvt wrapper and can hide the actual session failure.
+      (
+        sleep 180
+        if [ ! -e /run/devnode01/desktop-session-ready ]; then
+          echo "DEVNODE01_DESKTOP_STARTUP_WATCHDOG" > /dev/console
+          dump_graphical_diagnostics
+        fi
+      ) &
+      XORG_DIAGNOSTICS_PID=$!
+      if openvt -c 1 -f -s -w -- /bin/sh -c \
+        'exec /usr/bin/xinit /usr/local/bin/devnode-session -- :0 vt1 -nolisten tcp -noreset -keeptty -auth "$XAUTHORITY" -logfile /run/devnode01/Xorg.0.log > /run/devnode01/xinit.log 2>&1' \
+        > /run/devnode01/openvt.log 2>&1; then
+        echo "DEVNODE01_XINIT_EXITED status=0" > /dev/console
+      else
+        XINIT_STATUS=$?
+        echo "DEVNODE01_XINIT_FAILED status=$XINIT_STATUS" > /dev/console
+      fi
+      kill "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
+      wait "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
+      if [ ! -e /run/devnode01/desktop-session-ready ]; then
+        echo "DEVNODE01_DESKTOP_SESSION_NOT_READY" > /dev/console
+        dump_graphical_diagnostics
+      else
+        echo "DEVNODE01_DESKTOP_SESSION_READY" > /dev/console
+      fi
+    else
+      echo "DEVNODE01_XORG_FAILED: openvt or /dev/tty1 is unavailable." > /dev/console
+    fi
+  else
+    echo "WARNING: could not create the X11 authorization cookie." > /dev/console
+  fi
+else
+  echo "WARNING: Xorg/LXDE/X11 authorization packages are unavailable." > /dev/console
+fi
+if [ -s /run/devnode01/pci-drivers.log ]; then
+  echo "Hardware diagnostics: /run/devnode01/pci-drivers.log" > /dev/console
+fi
+while :; do
+  if [ -x /usr/sbin/devnode-ui ]; then /usr/sbin/devnode-ui; fi
+  echo "Recovery shell. Type 'devnode-ui' to reopen the Control Center." > /dev/console
+  /bin/sh -i
+done

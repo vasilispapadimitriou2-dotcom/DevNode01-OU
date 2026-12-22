@@ -1,0 +1,40 @@
+#!/bin/sh
+# DevNode01 PC Live recovery Control Center (no local Athena or application stack).
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+CYAN='\033[36m'
+RESET='\033[0m'
+pause() { printf '\nPress Enter to return... '; IFS= read -r ignored; }
+header() {
+  printf '\033[2J\033[H'
+  printf '%b' "$CYAN"
+  printf '  DEVNODE01 · KASM CLIENT GATEWAY\n'
+  printf '%b' "$RESET"
+  printf '  0.1.0-alpha.8 · x86_64 UEFI · RAM-only session\n'
+  printf '  PORTAL: https://devnode01.papadimitriou.pro\n'
+  printf '  ----------------------------------------------------------------\n'
+}
+while :; do
+  header
+  printf '\n  SYSTEM\n'
+  printf '   1  Overview and system status\n'
+  printf '   2  Hardware diagnostics\n'
+  printf '   3  Network center\n'
+  printf '   4  Storage inventory (read-only)\n'
+  printf '   5  Restart graphical client\n'
+  printf '   6  Emergency shell\n'
+  printf '   0  Exit control center\n'
+  printf '\n  Select: '
+  IFS= read -r choice
+  case "$choice" in
+    1) /usr/sbin/devnode-tools overview; pause ;;
+    2) /usr/sbin/devnode-tools hwdiag; pause ;;
+    3) /usr/sbin/devnode-tools network; pause ;;
+    4) /usr/sbin/devnode-tools storage; pause ;;
+    5) xinit /usr/local/bin/devnode-session -- :0 vt1 -nolisten tcp -noreset; pause ;;
+    6) /bin/sh -i ;;
+    0) break ;;
+    *) printf '\nUnknown selection.\n'; pause ;;
+  esac
+done
+printf '\nDevNode01 control center closed. Returning to recovery shell.\n'
