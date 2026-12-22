@@ -8,6 +8,16 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 export XDG_CURRENT_DESKTOP=LXDE DESKTOP_SESSION=LXDE XDG_SESSION_TYPE=x11
 XAUTHORITY=${XAUTHORITY:-/run/devnode01/Xauthority}
 export XAUTHORITY
+if [ ! -f "$XAUTHORITY" ]; then
+  echo "DEVNODE01_X11_AUTH_FAILED: startx did not create $XAUTHORITY" > /dev/console
+  exit 1
+fi
+# startx has already installed the matching server/client cookie. Preserve
+# root ownership while granting the dedicated devnode group read-only access.
+if ! chown root:devnode "$XAUTHORITY" || ! chmod 0640 "$XAUTHORITY"; then
+  echo "DEVNODE01_X11_AUTH_FAILED: cannot grant devnode read access to XAUTHORITY" > /dev/console
+  exit 1
+fi
 if [ ! -r "$XAUTHORITY" ]; then
   echo "DEVNODE01_X11_AUTH_FAILED: $XAUTHORITY is not readable" > /dev/console
   exit 1
