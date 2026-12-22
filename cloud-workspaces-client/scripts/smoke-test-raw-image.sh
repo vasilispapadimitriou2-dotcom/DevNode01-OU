@@ -87,7 +87,7 @@ rm -f "${LOG_PATH}" "${SCREENSHOT_PATH}"
 : > "${LOG_PATH}"
 
 # Keep the QEMU display backend private to the runner. The monitor screendump
-# command captures the actual VGA framebuffer after Firefox creates its X11 window.
+# captures the desktop framebuffer after LXDE is ready; Firefox is intentionally manual.
 qemu-system-x86_64 \
   -machine q35,accel=tcg \
   -m 5120 \
@@ -108,7 +108,7 @@ QEMU_PID=$!
 READY=0
 DEADLINE=$((SECONDS + 240))
 while (( SECONDS < DEADLINE )); do
-  if grep -q "DEVNODE01_BROWSER_WINDOW_OK" "${LOG_PATH}"; then
+  if grep -q "DEVNODE01_DESKTOP_READY" "${LOG_PATH}"; then
     READY=1
     break
   fi
@@ -119,7 +119,7 @@ while (( SECONDS < DEADLINE )); do
 done
 
 if [[ "${READY}" -ne 1 ]]; then
-  echo "QEMU UEFI USB GUI smoke test: FAIL (Firefox X11 window marker not observed within 240 seconds)." >&2
+  echo "QEMU UEFI USB GUI smoke test: FAIL (LXDE desktop-ready marker not observed within 240 seconds)." >&2
   cat "${LOG_PATH}" >&2
   cat "${PREFLIGHT_DIR}/qemu-stderr.log" >&2 || true
   exit 1
@@ -214,8 +214,7 @@ for marker in \
   DEVNODE01_XORG_OK \
   DEVNODE01_LXDE_STARTING \
   DEVNODE01_LXDE_COMPONENTS_OK \
-  DEVNODE01_BROWSER_STARTING \
-  DEVNODE01_BROWSER_WINDOW_OK; do
+  DEVNODE01_DESKTOP_READY; do
   grep -q "${marker}" "${LOG_PATH}" || {
     echo "Missing QEMU runtime marker: ${marker}" >&2
     cat "${LOG_PATH}" >&2
@@ -226,6 +225,6 @@ done
 kill "${QEMU_PID}" 2>/dev/null || true
 wait "${QEMU_PID}" 2>/dev/null || true
 QEMU_PID=""
-echo "QEMU UEFI USB + GUI screenshot test: PASS"
+echo "QEMU UEFI USB + LXDE desktop screenshot test: PASS (Firefox remains manual)"
 echo "Screenshot: ${SCREENSHOT_PATH}"
 echo "Screenshot SHA-256: $(cut -d' ' -f1 "${SCREENSHOT_PATH}.sha256")"
