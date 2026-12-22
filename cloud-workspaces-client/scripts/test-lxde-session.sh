@@ -26,11 +26,17 @@ grep -Fq 'XAUTHORITY="$XAUTHORITY"' "$SESSION"
 grep -Fq 'setpriv --reuid=devnode' "$SESSION"
 grep -Fq 'xset q' "$SESSION"
 grep -Fq 'timeout 10s' "$SESSION"
-grep -Fq 'xauth -f "$XAUTHORITY" add' "$ROOT_INIT"
+grep -Fq 'startx /usr/local/bin/devnode-session -- :0 vt1' "$ROOT_INIT"
+grep -Fq 'chown root:devnode "$XAUTHORITY"' "$SESSION"
+grep -Fq 'chmod 0640 "$XAUTHORITY"' "$SESSION"
+if grep -Fq 'xauth -f "$XAUTHORITY" add' "$ROOT_INIT" || grep -Fq -- '-auth "$XAUTHORITY"' "$ROOT_INIT"; then
+  echo "Manual X11 auth cookie conflicts with startx-managed authorization." >&2
+  exit 1
+fi
 grep -Fq 'ensure_char_device /dev/tty0 4 0' "$ROOT_INIT"
 grep -Fq 'ensure_char_device /dev/tty1 4 1' "$ROOT_INIT"
 grep -Fq 'openvt -c 1 -f -s -w -- /bin/sh -c' "$ROOT_INIT"
-grep -Fq '/usr/bin/xinit /usr/local/bin/devnode-session' "$ROOT_INIT"
+grep -Fq '/usr/bin/startx /usr/local/bin/devnode-session' "$ROOT_INIT"
 grep -Fq -- '-keeptty' "$ROOT_INIT"
 grep -Fq 'xorg-session-ready' "$ROOT_INIT"
 grep -Fq 'xorg-session-ready' "$SESSION"
@@ -49,4 +55,4 @@ if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; th
   exit 1
 fi
 echo "LXDE desktop/session regression tests: PASS"
-echo "X11 auth timeout, child xinit log, 180-second desktop watchdog, process snapshot and Firefox readiness checks: present"
+echo "startx-managed matching X11 cookies, group-read-only cookie access, child startx log, 180-second desktop watchdog, process snapshot and Firefox readiness checks: present"
