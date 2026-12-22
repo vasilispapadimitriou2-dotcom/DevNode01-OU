@@ -125,7 +125,7 @@ if [[ "${READY}" -ne 1 ]]; then
   exit 1
 fi
 
-# Allow the window manager/browser to finish painting before taking the image.
+# Allow the desktop panel and background to finish painting before taking the image.
 sleep 5
 python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PATH}" <<'PYSCREEN'
 import os
