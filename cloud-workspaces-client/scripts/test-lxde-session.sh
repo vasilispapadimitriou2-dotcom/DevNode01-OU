@@ -59,7 +59,7 @@ grep -Fq 'sleep 180' "$ROOT_INIT"
 grep -Fq 'ps -ef' "$ROOT_INIT"
 grep -Fq 'desktop-session-ready' "$BROWSER"
 grep -Fq '/usr/bin/openvt' "$ROOTFS_BUILD"
-grep -Fq 'DEVNODE01_LXDE_COMPONENTS_OK' "$BROWSER"
+grep -Fq 'DEVNODE01_LXDE_COMPONENTS_OK' "$SESSION"
 grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$BROWSER"
 grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$SMOKE"
 if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; then
