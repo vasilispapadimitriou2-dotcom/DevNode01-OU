@@ -39,8 +39,8 @@ fi
 log_console "DEVNODE01_XORG_OK"
 log_console "DEVNODE01_LXDE_STARTING"
 
-# Start the standard packaged LXDE session as the unprivileged desktop user.
-# Browser startup is supervised here, not delegated to an implicit autostart.
+# Start only the standard packaged LXDE desktop. Firefox is intentionally
+# not launched during boot; the user starts the Kasm portal from Applications.
 setpriv --reuid=devnode --regid=devnode --init-groups -- env \
   PATH="$PATH" HOME=/home/devnode USER=devnode LOGNAME=devnode \
   DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" \
@@ -58,8 +58,6 @@ cleanup_lxde() {
 }
 trap cleanup_lxde EXIT HUP INT TERM
 
-# Wait for the window manager and both standard desktop surfaces. Each probe
-# has its own timeout so a stuck X11 utility cannot block the boot watchdog.
 attempt=0
 LXDE_READY=0
 while [ "$attempt" -lt 60 ]; do
@@ -71,8 +69,8 @@ while [ "$attempt" -lt 60 ]; do
 
   if timeout 4s wmctrl -m >/run/devnode01/wm-check.log 2>&1 \
     && grep -q '^Name: Openbox' /run/devnode01/wm-check.log \
-    && timeout 4s pgrep -u devnode -f '(^|/)lxpanel([[:space:]]|$)' >/dev/null 2>&1 \
-    && timeout 4s pgrep -u devnode -f '(^|/)pcmanfm([[:space:]]|$)' >/dev/null 2>&1; then
+    && timeout 4s pgrep -u devnode -x lxpanel >/dev/null 2>&1 \
+    && timeout 4s pgrep -u devnode -x pcmanfm >/dev/null 2>&1; then
     LXDE_READY=1
     break
   fi
@@ -96,20 +94,14 @@ if [ "$LXDE_READY" -ne 1 ]; then
   exit 1
 fi
 
+# This marker means the graphical desktop is usable; it does not depend on
+# Firefox or on a remote network connection.
+: > /run/devnode01/desktop-session-ready
 log_console "DEVNODE01_LXDE_COMPONENTS_OK"
+log_console "DEVNODE01_DESKTOP_READY"
+log_console "Firefox is available from Applications > Internet > DevNode01 Kasm Workspace."
 
-# Explicitly launch the Kasm gateway browser only after LXDE is verified.
-# Firefox and its profile remain owned by the unprivileged desktop user.
-setpriv --reuid=devnode --regid=devnode --init-groups -- env \
-  PATH="$PATH" HOME=/home/devnode USER=devnode LOGNAME=devnode \
-  DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" \
-  XDG_RUNTIME_DIR=/run/user/1000 \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
-  XDG_CURRENT_DESKTOP=LXDE DESKTOP_SESSION=LXDE XDG_SESSION_TYPE=x11 \
-  /usr/local/bin/devnode01-launch-browser
-
-# If the user closes Firefox, keep the desktop session available. xinit exits
-# only when the LXDE session itself ends.
+# Keep the X session alive for as long as LXDE is running.
 if wait "$LXDE_PID"; then
   LXDE_STATUS=0
 else
