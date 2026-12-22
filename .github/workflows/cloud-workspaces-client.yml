@@ -105,11 +105,12 @@ jobs:
               if [[ -s "$IMAGE_ZIP.sha256" ]]; then echo "- ZIP SHA-256: $(cut -d' ' -f1 "$IMAGE_ZIP.sha256")"; fi
               echo "- Kasm portal target: https://devnode01.papadimitriou.pro"
               if [[ -s cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log ]] && \
-                 grep -q "DEVNODE01_BROWSER_WINDOW_OK" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log && \
+                 grep -q "DEVNODE01_DESKTOP_READY" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log && \
                  [[ -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png ]] && \
                  [[ -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256 ]]; then
-                echo "- QEMU UEFI/OVMF GUI smoke test: PASS (Xorg, LXDE, Firefox X11 window and validated PNG screenshot)"
+                echo "- QEMU UEFI/OVMF GUI smoke test: PASS (Xorg, LXDE desktop-ready marker and validated PNG screenshot; Firefox remains manual)"
                 echo "- GUI screenshot: devnode01-alpha9-qemu-gui.png"
+              echo "- Firefox launch policy: manual from Applications > Internet > DevNode01 Kasm Workspace"
                 echo "- GUI screenshot SHA-256: $(cut -d' ' -f1 cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256)"
               else
                 echo "- QEMU UEFI/OVMF GUI smoke test: NOT PASSED (see Actions logs)"
@@ -171,7 +172,7 @@ jobs:
           test -s "$IMAGE_ZIP"
           test -s "$IMAGE_ZIP.sha256"
           test -s cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
-          grep -q "DEVNODE01_BROWSER_WINDOW_OK" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
+          grep -q "DEVNODE01_DESKTOP_READY" cloud-workspaces-client/dist/qemu-uefi-usb-smoke-test.log
           test -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png
           test -s cloud-workspaces-client/dist/devnode01-alpha9-qemu-gui.png.sha256
           assets=(
@@ -209,7 +210,7 @@ jobs:
 
           This is a draft engineering release for validation. The repository is public; the draft itself is not a published stable release. The image is a non-installable x86_64 UEFI Live client. It contains no local AI model, Athena inference server or provider API key. Athena is intended to run in a separate Kasm Workspace.
 
-          CI boots the actual raw USB image in QEMU with OVMF UEFI firmware and USB mass-storage transport. The smoke test requires the Live root, Kasm gateway, X11 authorization, Xorg, LXDE window manager/panel/desktop and a real Firefox X11 window; the serial log and non-black PNG screenshot are attached as evidence. QEMU does not replace physical USB, Intel/AMD GPU, Vulkan or live Kasm validation.
+          CI boots the actual raw USB image in QEMU with OVMF UEFI firmware and USB mass-storage transport. The smoke test requires the Live root, Kasm gateway, X11 authorization, Xorg and the LXDE window manager/panel/desktop; the serial log and non-black PNG desktop screenshot are attached as evidence. Firefox is intentionally not auto-started; its manual Kasm menu launcher is included in the image. QEMU does not replace physical USB, Intel/AMD GPU, Vulkan or live Kasm validation.
 
           ## Intel graphics and acceleration
           The image includes Linux i915 and Xe kernel modules, Mesa OpenGL/EGL/GBM, Mesa Vulkan (Intel ANV on supported generations), Intel Media Driver VA-API, legacy i965 VA-API, and Intel graphics firmware. Intel Wi-Fi and Bluetooth firmware are also included; the built-in Intel Wi-Fi driver receives its firmware from the early initramfs. Hardware Vulkan support depends on the exact GPU generation. Lavapipe is a CPU software fallback and is not hardware acceleration.
