@@ -5,7 +5,7 @@
 **Milestone:** 0.1.0-alpha.9 engineering preview  
 **Workspace portal:** https://devnode01.papadimitriou.pro
 
-DevNode01 OS Cloud Workspaces Client is a purpose-built thin client for hosted Kasm Workspaces. It boots the standard lightweight Debian LXDE desktop, brings up local networking and opens Firefox on the Kasm gateway. The local gateway page directs the user to the configured Kasm portal.
+DevNode01 OS Cloud Workspaces Client is a purpose-built thin client for hosted Kasm Workspaces. It boots the standard lightweight Debian LXDE desktop and brings up local networking. Firefox is not started automatically; the user opens the hosted Kasm portal from Applications > Internet > DevNode01 Kasm Workspace.
 
 The OS is not the Kasm server, not a workspace container host, and not an AI inference platform. The hosted Kasm deployment is responsible for authentication, workspace lifecycle, remote applications and Athena AI.
 
@@ -13,9 +13,9 @@ The OS is not the Kasm server, not a workspace container host, and not an AI inf
 
 - x86_64 PC boot from a raw USB disk image (GPT + FAT32 EFI System Partition) on 64-bit UEFI firmware.
 - Read-only SquashFS system root with RAM-backed OverlayFS session changes.
-- Xorg + standard LXDE (Openbox-LXDE, LXPanel and PCManFM) + Firefox ESR in a maximized window.
+- Xorg + standard LXDE (Openbox-LXDE, LXPanel and PCManFM); Firefox ESR is available as a manual application-menu launcher.
 - NetworkManager for Ethernet and Wi-Fi configuration; a local recovery Control Center remains available.
-- A local, static gateway page that opens https://devnode01.papadimitriou.pro.
+- A local, static gateway page that links to https://devnode01.papadimitriou.pro.
 - Temporary Firefox profile and non-persistent Live session; reboot clears client-side browser/session state.
 - Read-only hardware, network and storage diagnostics.
 - No installer, persistent deployment, Server profile, local AI model, inference server, Athena daemon, API key or local application server.
@@ -29,10 +29,10 @@ The private Genesis-AI-Studio Kasm workspace monorepo currently contains an AnyD
 
 ## Desktop runtime
 
-- Xorg starts on a local VT with TCP listening disabled. The X11 authorization probe is limited to 10 seconds, and startup diagnostics capture xinit output, the Xorg log, LXDE/browser logs and a process snapshot until Firefox creates its window.
+- Xorg starts on a local VT with TCP listening disabled. The X11 authorization probe is limited to 10 seconds, and startup diagnostics capture xinit output, the Xorg log, LXDE/browser logs and a process snapshot until the LXDE desktop is ready.
 - The packaged LXDE session provides Openbox-LXDE, LXPanel and PCManFM; no custom desktop shell is used.
-- Firefox ESR runs as the unprivileged devnode user in a maximized window.
-- The browser starts on a local static gateway page; the Kasm portal opens only after the user selects the portal link.
+- Firefox ESR runs as the unprivileged devnode user only after the user manually selects Applications > Internet > DevNode01 Kasm Workspace.
+- The browser opens the local static gateway page; the Kasm portal opens only after the user selects the portal link.
 - The Firefox profile lives under /run and is volatile.
 - NetworkManager and its desktop applet provide wired and wireless configuration.
 - No local service listens on a LAN interface because there is no local app gateway or AI bridge.
@@ -68,6 +68,6 @@ The builder verifies the Linux kernel signature and BusyBox source checksum, ins
 
 The alpha.9 CI pipeline performs source syntax and client-boundary checks, synthetic GPT validator tests, raw image assembly, GPT/EFI partition validation, FAT32 filesystem preflight, embedded boot-file checks, QEMU UEFI GUI smoke testing and SHA-256 generation. QEMU validation does not replace physical Intel/AMD graphics, USB, input, network or live Kasm acceptance.
 
-The physical USB test must confirm that UEFI starts the image and reaches the LXDE desktop/Firefox gateway on the HP t630 and a reference x86_64 PC. Also check display, keyboard, mouse, Ethernet, Wi-Fi, recovery after network loss and repeated reboot. End-to-end Kasm validation separately requires working DNS/TLS, sign-in, workspace launch and a completed Athena Workspace image. These runtime behaviors are not established by image construction or structural preflight alone.
+The physical USB test must confirm that UEFI starts the image and reaches the LXDE desktop on the HP t630 and a reference x86_64 PC. Then manually launch the Kasm Workspace menu item to verify Firefox and portal access. Also check display, keyboard, mouse, Ethernet, Wi-Fi, recovery after network loss and repeated reboot. End-to-end Kasm validation separately requires working DNS/TLS, sign-in, workspace launch and a completed Athena Workspace image. These runtime behaviors are not established by image construction or structural preflight alone.
 
 See ARCHITECTURE.md, KASM-CLIENT-ARCHITECTURE.md, PLATFORM-ROADMAP.md, HP-T630-VALIDATION.md, RELEASE-GATES.md, desktop runtime and third-party notices.
