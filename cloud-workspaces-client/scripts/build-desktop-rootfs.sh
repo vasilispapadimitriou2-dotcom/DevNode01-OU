@@ -39,7 +39,7 @@ packages=(
   x11-xserver-utils x11-utils x11-xkb-utils xterm
 )
 package_line="$(printf '%s ' "${packages[@]}")"
-echo "[desktop-rootfs] Installing the standard LXDE desktop, Firefox and networking stack"
+echo "[desktop-rootfs] Installing LXDE, the manual Firefox portal launcher and networking stack"
 as_root chroot "$ROOTFS" /usr/bin/apt-get -o Acquire::Check-Valid-Until=false update
 as_root chroot "$ROOTFS" /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends $package_line
 for executable in /usr/bin/startx /usr/bin/xinit /usr/bin/startlxde /usr/bin/lxpanel /usr/bin/pcmanfm /usr/bin/firefox-esr /usr/bin/wmctrl /usr/bin/xauth /usr/bin/openvt; do
