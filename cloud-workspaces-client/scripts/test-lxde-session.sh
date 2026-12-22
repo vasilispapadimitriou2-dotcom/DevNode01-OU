@@ -21,8 +21,6 @@ for command in "window_manager=openbox-lxde" "@lxpanel --profile LXDE" "@pcmanfm
     exit 1
   }
 done
-grep -Fq "/usr/local/bin/devnode01-launch-browser" "$SESSION"
-if grep -Fq "/usr/local/bin/devnode01-launch-browser" "$ROOTFS_BUILD"; then
   echo "Firefox must be started by the supervised session, not LXDE autostart." >&2
   exit 1
 fi
@@ -49,22 +47,33 @@ grep -Fq 'xorg-session-ready' "$SESSION"
 grep -Fq 'LXDE_PID=$!' "$SESSION"
 grep -Fq "pgrep -u devnode -f" "$SESSION"
 grep -Fq "timeout 4s wmctrl -m" "$SESSION"
+grep -Fq 'DEVNODE01_DESKTOP_READY' "$SESSION"
+if grep -Fq "/usr/local/bin/devnode01-launch-browser" "$SESSION"; then
+  echo "Firefox must not start automatically from the LXDE session." >&2
+  exit 1
+fi
+grep -Fq 'Exec=/usr/local/bin/devnode01-launch-browser' "$ROOTFS_BUILD"
+grep -Fq 'Name=DevNode01 Kasm Workspace' "$ROOTFS_BUILD"
+grep -Fq 'DISPLAY=${DISPLAY:-:0}' "$BROWSER"
+grep -Fq 'XAUTHORITY=${XAUTHORITY:-/run/devnode01/Xauthority}' "$BROWSER"
+grep -Fq 'exec "$BROWSER" --no-remote --new-instance' "$BROWSER"
+if grep -Fq '/dev/console' "$BROWSER"; then
+  echo "Unprivileged browser launcher must not write to /dev/console." >&2
+  exit 1
+fi
 grep -Fq "DEVNODE01_LXDE_COMPONENTS_OK" "$SESSION"
-grep -Fq "/usr/local/bin/devnode01-launch-browser" "$SESSION"
-grep -Fq "timeout 5s wmctrl -lx" "$BROWSER"
 grep -Fq 'xinit.log 2>&1' "$ROOT_INIT"
 grep -Fq 'x11-probe.log' "$ROOT_INIT"
 grep -Fq 'desktop-session-ready' "$ROOT_INIT"
+grep -Fq 'desktop-session-ready' "$SESSION"
+grep -Fq 'DEVNODE01_DESKTOP_READY' "$SMOKE"
 grep -Fq 'sleep 180' "$ROOT_INIT"
 grep -Fq 'ps -ef' "$ROOT_INIT"
-grep -Fq 'desktop-session-ready' "$BROWSER"
 grep -Fq '/usr/bin/openvt' "$ROOTFS_BUILD"
 grep -Fq 'DEVNODE01_LXDE_COMPONENTS_OK' "$SESSION"
-grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$BROWSER"
-grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$SMOKE"
 if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; then
   echo "Old hand-assembled Openbox/tint2 session is still present." >&2
   exit 1
 fi
 echo "LXDE desktop/session regression tests: PASS"
-echo "startx-managed X11 cookies, supervised LXDE startup, bounded WM/process probes, explicit Firefox launch, Light Locker autostart suppression and 180-second watchdog: present"
+echo "startx-managed X11 cookies, supervised LXDE-only boot, desktop-ready watchdog marker, manual Kasm menu launcher, corrected DISPLAY and unprivileged log handling: present"
