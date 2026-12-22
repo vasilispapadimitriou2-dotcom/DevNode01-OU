@@ -11,14 +11,14 @@ DevNode01 OS Cloud Workspaces Client uses the standard Debian LXDE desktop compo
 - Intel iwlwifi and Bluetooth are built into the kernel, so their firmware is copied into the early initramfs. Intel Wi-Fi firmware is supplied by firmware-iwlwifi; graphics firmware by firmware-intel-graphics; miscellaneous Intel device firmware by firmware-intel-misc.
 - The packaged LXDE session starts the standard Openbox-LXDE window manager, LXPanel and PCManFM desktop/file manager.
 - LXPanel hosts the NetworkManager applet for Ethernet and Wi-Fi configuration.
-- Firefox ESR starts as the unprivileged devnode user in a maximized window on the local static Kasm gateway page.
+- Firefox ESR is not launched during boot. The LXDE Applications > Internet menu includes DevNode01 Kasm Workspace; selecting it launches Firefox as the unprivileged devnode user on the local static gateway page.
 - LXTerminal and xterm remain available for normal terminal access and recovery.
 
 ## X11 authorization and startup
 
 PID 1 creates a temporary MIT-MAGIC-COOKIE-1 X11 authorization file in /run/devnode01. The file is readable only by root and the devnode group. The session script verifies the user can query the display before starting LXDE. Xorg and xinit logs are retained under /run/devnode01 for the current RAM session.
 
-The QEMU smoke test requires the X11 access probe, LXDE window manager/panel/desktop components and an actual Firefox X11 window. A marker printed before X11 access is established is not considered a passing graphical test.
+The QEMU smoke test requires the X11 access probe, LXDE window manager/panel/desktop components and an actual non-black desktop framebuffer screenshot. Firefox is deliberately not auto-started and is validated separately through a manual menu selection.
 
 ## Local services
 
