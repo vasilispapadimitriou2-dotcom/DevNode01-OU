@@ -96,52 +96,45 @@ dump_graphical_diagnostics() {
   fi
   echo "DEVNODE01_GRAPHICAL_DIAGNOSTICS_END" > /dev/console
 }
-if command -v xinit >/dev/null 2>&1 && command -v xauth >/dev/null 2>&1 && \
-   command -v mcookie >/dev/null 2>&1 && [ -x /usr/bin/startlxde ]; then
+if command -v startx >/dev/null 2>&1 && command -v xauth >/dev/null 2>&1 && \
+   [ -x /usr/bin/startx ] && [ -x /usr/bin/startlxde ]; then
   DISPLAY=:0
   XAUTHORITY=/run/devnode01/Xauthority
   export DISPLAY XAUTHORITY
   rm -f "$XAUTHORITY"
-  COOKIE="$(mcookie)"
-  if [ -n "$COOKIE" ] && xauth -f "$XAUTHORITY" add "$DISPLAY" . "$COOKIE"; then
-    chown root:devnode "$XAUTHORITY"
-    chmod 0640 "$XAUTHORITY"
-    rm -f /run/devnode01/xorg-session-ready /run/devnode01/desktop-session-ready
-    echo "Starting standard LXDE desktop on Linux VT1..." > /dev/console
-    echo "DEVNODE01_X11_AUTH_READY" > /dev/console
-    if command -v openvt >/dev/null 2>&1 && [ -c /dev/tty1 ]; then
-      # PID 1 has no controlling terminal. openvt creates a real VT session.
-      # Keep child xinit stdout/stderr in its own file; openvt.log alone only
-      # captures the openvt wrapper and can hide the actual session failure.
-      (
-        sleep 180
-        if [ ! -e /run/devnode01/desktop-session-ready ]; then
-          echo "DEVNODE01_DESKTOP_STARTUP_WATCHDOG" > /dev/console
-          dump_graphical_diagnostics
-        fi
-      ) &
-      XORG_DIAGNOSTICS_PID=$!
-      if openvt -c 1 -f -s -w -- /bin/sh -c \
-        'exec /usr/bin/xinit /usr/local/bin/devnode-session -- :0 vt1 -nolisten tcp -noreset -keeptty -auth "$XAUTHORITY" -logfile /run/devnode01/Xorg.0.log > /run/devnode01/xinit.log 2>&1' \
-        > /run/devnode01/openvt.log 2>&1; then
-        echo "DEVNODE01_XINIT_EXITED status=0" > /dev/console
-      else
-        XINIT_STATUS=$?
-        echo "DEVNODE01_XINIT_FAILED status=$XINIT_STATUS" > /dev/console
-      fi
-      kill "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
-      wait "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
+  rm -f /run/devnode01/xorg-session-ready /run/devnode01/desktop-session-ready
+  echo "Starting standard LXDE desktop on Linux VT1..." > /dev/console
+  echo "DEVNODE01_X11_AUTH_READY" > /dev/console
+  if command -v openvt >/dev/null 2>&1 && [ -c /dev/tty1 ]; then
+    # startx creates matching server and client MIT-MAGIC-COOKIE records.
+    # Do not append a second, manually-created Xorg -auth file: that would
+    # make the server cookie differ from the cookie xinit gives its client.
+    (
+      sleep 180
       if [ ! -e /run/devnode01/desktop-session-ready ]; then
-        echo "DEVNODE01_DESKTOP_SESSION_NOT_READY" > /dev/console
+        echo "DEVNODE01_DESKTOP_STARTUP_WATCHDOG" > /dev/console
         dump_graphical_diagnostics
-      else
-        echo "DEVNODE01_DESKTOP_SESSION_READY" > /dev/console
       fi
+    ) &
+    XORG_DIAGNOSTICS_PID=$!
+    if openvt -c 1 -f -s -w -- /bin/sh -c \
+      'exec /usr/bin/startx /usr/local/bin/devnode-session -- :0 vt1 -nolisten tcp -noreset -keeptty -logfile /run/devnode01/Xorg.0.log > /run/devnode01/xinit.log 2>&1' \
+      > /run/devnode01/openvt.log 2>&1; then
+      echo "DEVNODE01_STARTX_EXITED status=0" > /dev/console
     else
-      echo "DEVNODE01_XORG_FAILED: openvt or /dev/tty1 is unavailable." > /dev/console
+      STARTX_STATUS=$?
+      echo "DEVNODE01_STARTX_FAILED status=$STARTX_STATUS" > /dev/console
+    fi
+    kill "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
+    wait "$XORG_DIAGNOSTICS_PID" 2>/dev/null || true
+    if [ ! -e /run/devnode01/desktop-session-ready ]; then
+      echo "DEVNODE01_DESKTOP_SESSION_NOT_READY" > /dev/console
+      dump_graphical_diagnostics
+    else
+      echo "DEVNODE01_DESKTOP_SESSION_READY" > /dev/console
     fi
   else
-    echo "WARNING: could not create the X11 authorization cookie." > /dev/console
+    echo "DEVNODE01_XORG_FAILED: startx, openvt or /dev/tty1 is unavailable." > /dev/console
   fi
 else
   echo "WARNING: Xorg/LXDE/X11 authorization packages are unavailable." > /dev/console
