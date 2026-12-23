@@ -82,8 +82,9 @@ UEFI_VARS="${PREFLIGHT_DIR}/OVMF_VARS.test.fd"
 cp "${OVMF_VARS_TEMPLATE}" "${UEFI_VARS}"
 LOG_PATH="${DIST_DIR}/qemu-uefi-usb-smoke-test.log"
 SCREENSHOT_PATH="${DIST_DIR}/devnode01-alpha9-qemu-gui.png"
+SCREENSHOT_PPM_PATH="${PREFLIGHT_DIR}/devnode01-alpha9-qemu-gui.ppm"
 MONITOR_SOCKET="${PREFLIGHT_DIR}/qemu-monitor.sock"
-rm -f "${LOG_PATH}" "${SCREENSHOT_PATH}"
+rm -f "${LOG_PATH}" "${SCREENSHOT_PATH}" "${SCREENSHOT_PPM_PATH}"
 : > "${LOG_PATH}"
 
 # Keep the QEMU display backend private to the runner. The monitor screendump
@@ -127,13 +128,13 @@ fi
 
 # Allow the desktop panel and background to finish painting before taking the image.
 sleep 5
-python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PATH}" <<'PYSCREEN'
+python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PPM_PATH}" <<'PYSCREEN'
 import os
 import socket
 import sys
 import time
 
-monitor_path, screenshot_path = sys.argv[1:3]
+monitor_path, ppm_path = sys.argv[1:3]
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 sock.settimeout(2)
 deadline = time.monotonic() + 15
@@ -151,8 +152,8 @@ try:
         sock.recv(4096)  # Consume the HMP greeting/prompt.
     except socket.timeout:
         pass
-    command = f"screendump {screenshot_path} -f png\n".encode()
-    sock.sendall(command)
+    # QEMU HMP screendump writes PPM; convert it to PNG using Pillow below.
+    sock.sendall(f"screendump {ppm_path}\\n".encode())
     response = bytearray()
     end = time.monotonic() + 15
     while time.monotonic() < end:
@@ -163,24 +164,28 @@ try:
                 if b"(qemu)" in response:
                     break
         except socket.timeout:
-            if os.path.isfile(screenshot_path) and os.path.getsize(screenshot_path) > 1024:
+            if os.path.isfile(ppm_path) and os.path.getsize(ppm_path) > 1024:
                 break
     if b"Error" in response or b"failed" in response.lower():
         raise SystemExit(response.decode(errors="replace"))
 finally:
     sock.close()
+
+deadline = time.monotonic() + 10
+while not os.path.isfile(ppm_path) or os.path.getsize(ppm_path) <= 1024:
+    if time.monotonic() >= deadline:
+        raise SystemExit("QEMU did not produce the PPM desktop screenshot.")
+    time.sleep(0.2)
 PYSCREEN
 
-test -s "${SCREENSHOT_PATH}"
-python3 - "${SCREENSHOT_PATH}" <<'PYPNG'
+test -s "${SCREENSHOT_PPM_PATH}"
+python3 - "${SCREENSHOT_PPM_PATH}" "${SCREENSHOT_PATH}" <<'PYPNG'
 import os
 import sys
 from PIL import Image, ImageChops
 
-path = sys.argv[1]
-with Image.open(path) as source:
-    source.verify()
-with Image.open(path) as source:
+ppm_path, png_path = sys.argv[1:3]
+with Image.open(ppm_path) as source:
     image = source.convert("RGB")
     width, height = image.size
     if width < 640 or height < 480:
@@ -197,12 +202,15 @@ with Image.open(path) as source:
             f"QEMU screenshot is effectively black: only {visible_fraction:.2%} "
             "of pixels have luminance >= 48."
         )
-    print(
-        f"QEMU GUI screenshot verified: {width}x{height}, "
-        f"{os.path.getsize(path)} bytes, non-black pixels={visible_fraction:.1%}"
-    )
-PYPNG
+    image.save(png_path, format="PNG", optimize=True)
 
+with Image.open(png_path) as check:
+    check.verify()
+print(
+    f"QEMU GUI screenshot verified: {width}x{height}, "
+    f"{os.path.getsize(png_path)} bytes, non-black pixels={visible_fraction:.1%}"
+)
+PYPNG
 sha256sum "${SCREENSHOT_PATH}" > "${SCREENSHOT_PATH}.sha256"
 
 # The serial markers and a visibly rendered (not mostly-black) framebuffer screenshot are mandatory.
