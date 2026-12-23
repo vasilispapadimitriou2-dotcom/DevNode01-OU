@@ -153,7 +153,7 @@ try:
     except socket.timeout:
         pass
     # QEMU HMP screendump writes PPM; convert it to PNG using Pillow below.
-    sock.sendall(f"screendump {ppm_path}\\n".encode())
+    sock.sendall(("screendump " + ppm_path + chr(10)).encode())
     response = bytearray()
     end = time.monotonic() + 15
     while time.monotonic() < end:
