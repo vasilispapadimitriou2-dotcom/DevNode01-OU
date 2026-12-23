@@ -36,10 +36,11 @@ hostname devnode01 2>/dev/null || true
 if [ -w /etc/hosts ] && ! grep -Eq '(^|[[:space:]])devnode01([[:space:]]|$)' /etc/hosts; then
   printf '127.0.0.1 localhost devnode01\n' >> /etc/hosts
 fi
-echo "DEVNODE01 OS · KASM CLIENT GATEWAY · 0.1.0-alpha.9" > /dev/console
+echo "DEVNODE01 OS - CLOUD WORKSPACES CLIENT · 0.1.0-alpha.9" > /dev/console
 echo "x86_64 · UEFI only · non-installable · RAM overlay" > /dev/console
 echo "DEVNODE01_KASM_GATEWAY_OK" > /dev/console
-echo "DEVNODE01_KASM_PORTAL_URL=https://devnode01.papadimitriou.pro" > /dev/console
+echo "DEVNODE01_PORTAL_URL=https://devnode01.papadimitriou.pro" > /dev/console
+echo "DEVNODE01_WORKSPACES_URL=https://workspaces.devnode01.eu" > /dev/console
 echo "No local AI model, inference server, Athena bridge or API credentials are included." > /dev/console
 # Bring up device management and networking without requiring an Internet link.
 if command -v systemd-udevd >/dev/null 2>&1; then
@@ -77,6 +78,9 @@ dump_graphical_diagnostics() {
     /run/devnode01/openvt.log \
     /run/devnode01/xinit.log \
     /run/devnode01/x11-probe.log \
+    /run/devnode01/xrandr-auto.log \
+    /run/devnode01/display-output.log \
+    /run/devnode01/xset-power.log \
     /run/devnode01/wm-check.log \
     /run/devnode01/lxde-browser.log \
     /run/devnode01/lxde-processes.log; do

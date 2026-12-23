@@ -1,4 +1,4 @@
-# HP t630 — DevNode01 Kasm Client Gateway validation
+# HP t630 — DevNode01 OS - Cloud Workspaces Client validation
 
 ## Purpose
 
@@ -14,7 +14,11 @@ This plan validates the thin-client image on the HP t630 without replacing or mo
 ## Hardware checks
 
 - Confirm UEFI boot from USB.
-- Validate AMD display output, keyboard, mouse and USB connectivity.
+- Confirm the AMD GX-420GI / Carrizo Radeon R7E GPU is bound to the `amdgpu` kernel driver.
+- Confirm Carrizo firmware blobs are present in the early initramfs before switching to the SquashFS root.
+- Connect the monitor to DisplayPort first and verify `/sys/class/drm` reports the connector as connected.
+- Confirm XRandR selects an active mode and LXDE paints a visible desktop. On failure inspect `/run/devnode01/display-output.log`, `/run/devnode01/Xorg.0.log` and GPU/firmware messages in `dmesg`.
+- Validate keyboard, mouse and USB connectivity.
 - Confirm the Ethernet controller is detected and receives network configuration.
 - Test Wi-Fi detection and NetworkManager connection flow, where a compatible adapter/firmware is available.
 - Check browser rendering and display scaling.
@@ -23,8 +27,8 @@ This plan validates the thin-client image on the HP t630 without replacing or mo
 ## Client and portal checks
 
 - Confirm Firefox ESR opens the local DevNode01 gateway.
-- Configure Ethernet/Wi-Fi and open https://devnode01.papadimitriou.pro.
-- Confirm DNS resolution and trusted TLS from the actual network.
+- Configure Ethernet/Wi-Fi and test both https://devnode01.papadimitriou.pro and https://workspaces.devnode01.eu.
+- Confirm DNS resolution and trusted TLS for each hostname from the actual network.
 - Sign in to Kasm and launch an assigned Workspace.
 - Validate reconnect, logout and idle timeout behavior.
 - Reboot the client and confirm the local browser profile and session state are discarded.

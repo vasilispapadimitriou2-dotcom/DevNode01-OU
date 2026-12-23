@@ -1,11 +1,12 @@
-# DevNode01 OS Cloud Workspaces Client
+# DevNode01 OS - Cloud Workspaces Client
 
 **Owner / project identity:** DevNode01 OÜ  
 **Target:** x86_64 PC · 64-bit UEFI · removable-media boot  
 **Milestone:** 0.1.0-alpha.9 engineering preview  
-**Workspace portal:** https://devnode01.papadimitriou.pro
+**Entry point 1:** https://devnode01.papadimitriou.pro  
+**Entry point 2:** https://workspaces.devnode01.eu
 
-DevNode01 OS Cloud Workspaces Client is a purpose-built thin client for hosted Kasm Workspaces. It boots the standard lightweight Debian LXDE desktop and brings up local networking. Firefox is not started automatically; the user opens the hosted Kasm portal from Applications > Internet > DevNode01 Kasm Workspace.
+DevNode01 OS - Cloud Workspaces Client is a purpose-built thin client for hosted Kasm Workspaces. It boots the standard lightweight Debian LXDE desktop and brings up local networking. Firefox is not started automatically; the user opens one of the two portal entry points from the desktop shortcuts or Applications > Internet > DevNode01 Portal Selector.
 
 The OS is not the Kasm server, not a workspace container host, and not an AI inference platform. The hosted Kasm deployment is responsible for authentication, workspace lifecycle, remote applications and Athena AI.
 
@@ -15,7 +16,8 @@ The OS is not the Kasm server, not a workspace container host, and not an AI inf
 - Read-only SquashFS system root with RAM-backed OverlayFS session changes.
 - Xorg + standard LXDE (Openbox-LXDE, LXPanel and PCManFM); Firefox ESR is available as a manual application-menu launcher.
 - NetworkManager for Ethernet and Wi-Fi configuration; a local recovery Control Center remains available.
-- A local, static gateway page that links to https://devnode01.papadimitriou.pro.
+- A local, static gateway page with two HTTPS entry points: https://devnode01.papadimitriou.pro and https://workspaces.devnode01.eu.
+- Desktop shortcuts for both entry points; Firefox starts only after the user selects one.
 - Temporary Firefox profile and non-persistent Live session; reboot clears client-side browser/session state.
 - Read-only hardware, network and storage diagnostics.
 - No installer, persistent deployment, Server profile, local AI model, inference server, Athena daemon, API key or local application server.
@@ -31,8 +33,8 @@ The private Genesis-AI-Studio Kasm workspace monorepo currently contains an AnyD
 
 - Xorg starts on a local VT with TCP listening disabled. The X11 authorization probe is limited to 10 seconds, and startup diagnostics capture xinit output, the Xorg log, LXDE/browser logs and a process snapshot until the LXDE desktop is ready.
 - The packaged LXDE session provides Openbox-LXDE, LXPanel and PCManFM; no custom desktop shell is used.
-- Firefox ESR runs as the unprivileged devnode user only after the user manually selects Applications > Internet > DevNode01 Kasm Workspace.
-- The browser opens the local static gateway page; the Kasm portal opens only after the user selects the portal link.
+- Firefox ESR runs as the unprivileged devnode user only after the user manually selects Applications > Internet > DevNode01 Portal Selector or one of the desktop shortcuts.
+- The selector page presents both HTTPS portal destinations; the desktop shortcuts open each configured address directly.
 - The Firefox profile lives under /run and is volatile.
 - NetworkManager and its desktop applet provide wired and wireless configuration.
 - No local service listens on a LAN interface because there is no local app gateway or AI bridge.
@@ -46,9 +48,9 @@ Writing the raw image to a USB device overwrites that selected USB device. Verif
 
 ## Hardware support and known constraints
 
-The package layer uses the fixed Debian Trixie snapshot dated 2026-12-15, with Debian main and non-free-firmware enabled. The image includes Intel i915/Xe kernel modules, Intel GPU firmware, Intel Wi-Fi/Bluetooth firmware, Mesa OpenGL/Vulkan, Intel Media Driver VA-API and the legacy i965 VA-API driver. AMD/ATI GPU firmware is included for supported devices. Vendor firmware remains binary third-party material under its package/file-specific redistribution terms; see THIRD_PARTY_NOTICES.md and the generated firmware-packages.tsv inventory.
+The package layer uses the fixed Debian Trixie snapshot dated 2026-12-15, with Debian main and non-free-firmware enabled. The image includes Intel i915/Xe kernel modules, Intel GPU firmware, Intel Wi-Fi/Bluetooth firmware, Mesa OpenGL/Vulkan, Intel Media Driver VA-API and the legacy i965 VA-API driver. AMDGPU and Radeon firmware is included for supported devices. The build specifically verifies and stages the Carrizo firmware used by the HP t630 AMD GX-420GI / Radeon R7E GPU into the early initramfs before the real root filesystem is mounted. Vendor firmware remains binary third-party material under its package/file-specific redistribution terms; see THIRD_PARTY_NOTICES.md and the generated firmware-packages.tsv inventory.
 
-The first release target is 64-bit x86 UEFI removable media. Legacy BIOS, 32-bit UEFI, ARM64 and Secure Boot without a signed loader are outside scope. Physical HP t630 and reference-PC validation are required; a QEMU boot is not hardware certification.
+The first release target is 64-bit x86 UEFI removable media. Legacy BIOS, 32-bit UEFI, ARM64 and Secure Boot without a signed loader are outside scope. Physical HP t630 and reference-PC validation are required; the QEMU VirtIO VGA test is not hardware certification. On the HP t630, test the DisplayPort connector and confirm the active AMDGPU DRM driver and XRandR mode.
 
 ## Build dependencies
 
@@ -66,7 +68,7 @@ The builder verifies the Linux kernel signature and BusyBox source checksum, ins
 
 ## Validation status
 
-The alpha.9 CI pipeline performs source syntax and client-boundary checks, synthetic GPT validator tests, raw image assembly, GPT/EFI partition validation, FAT32 filesystem preflight, embedded boot-file checks, QEMU UEFI GUI smoke testing and SHA-256 generation. QEMU validation does not replace physical Intel/AMD graphics, USB, input, network or live Kasm acceptance.
+The alpha.9 CI pipeline performs source syntax and client-boundary checks, Carrizo firmware preflight, synthetic GPT validator tests, raw image assembly, GPT/EFI partition validation, FAT32 filesystem preflight, embedded boot-file checks, QEMU UEFI VirtIO VGA GUI smoke testing and SHA-256 generation. The GUI gate requires an active connected display mode and a visibly rendered desktop screenshot. QEMU validation does not replace physical HP t630 graphics, USB, input, network or live Kasm acceptance.
 
 The physical USB test must confirm that UEFI starts the image and reaches the LXDE desktop on the HP t630 and a reference x86_64 PC. Then manually launch the Kasm Workspace menu item to verify Firefox and portal access. Also check display, keyboard, mouse, Ethernet, Wi-Fi, recovery after network loss and repeated reboot. End-to-end Kasm validation separately requires working DNS/TLS, sign-in, workspace launch and a completed Athena Workspace image. These runtime behaviors are not established by image construction or structural preflight alone.
 

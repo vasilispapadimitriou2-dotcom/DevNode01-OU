@@ -1,5 +1,5 @@
 #!/bin/sh
-# DevNode01 PC Live recovery Control Center (no local Athena or application stack).
+# DevNode01 OS recovery Control Center (no local Athena or application stack).
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 CYAN='\033[36m'
@@ -8,17 +8,18 @@ pause() { printf '\nPress Enter to return... '; IFS= read -r ignored; }
 header() {
   printf '\033[2J\033[H'
   printf '%b' "$CYAN"
-  printf '  DEVNODE01 · KASM CLIENT GATEWAY\n'
+  printf '  DEVNODE01 OS - CLOUD WORKSPACES CLIENT\n'
   printf '%b' "$RESET"
-  printf '  0.1.0-alpha.8 · x86_64 UEFI · RAM-only session\n'
-  printf '  PORTAL: https://devnode01.papadimitriou.pro\n'
+  printf '  0.1.0-alpha.9 · x86_64 UEFI · RAM-only session\n'
+  printf '  DEVNODE01: devnode01.papadimitriou.pro\n'
+  printf '  WORKSPACES: workspaces.devnode01.eu\n'
   printf '  ----------------------------------------------------------------\n'
 }
 while :; do
   header
   printf '\n  SYSTEM\n'
   printf '   1  Overview and system status\n'
-  printf '   2  Hardware diagnostics\n'
+  printf '   2  Hardware and graphics diagnostics\n'
   printf '   3  Network center\n'
   printf '   4  Storage inventory (read-only)\n'
   printf '   5  Restart graphical client\n'

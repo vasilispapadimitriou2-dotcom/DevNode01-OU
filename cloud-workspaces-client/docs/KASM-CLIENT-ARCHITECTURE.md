@@ -1,10 +1,11 @@
-# DevNode01 OS Cloud Workspaces Client — Kasm Architecture and Athena Integration Boundary
+# DevNode01 OS - Cloud Workspaces Client — Kasm Architecture and Athena Integration Boundary
 
 ## Purpose
 
-This document defines DevNode01 OS Cloud Workspaces Client as a clean PC Live client for the hosted Kasm Workspaces service at:
+This document defines DevNode01 OS - Cloud Workspaces Client as a clean PC Live client with two configured hosted HTTPS entry points:
 
-https://devnode01.papadimitriou.pro
+- DevNode01 portal: https://devnode01.papadimitriou.pro
+- Cloud Workspaces: https://workspaces.devnode01.eu
 
 The PC image is not the Kasm server. It does not host Docker/Podman, the Kasm API, workspace images, Athena inference or user accounts.
 
@@ -23,10 +24,10 @@ No local LLM, model weights, llama.cpp, Athena Go service, Python app API, Softw
 
 1. The PC boots the USB Live image.
 2. NetworkManager configures Ethernet or Wi-Fi. The local gateway is available even when the network is down.
-3. LXDE starts its standard panel and desktop; Firefox ESR opens the local DevNode01 gateway in a maximized window.
-4. The user selects Open Kasm Workspaces.
-5. The browser connects to the HTTPS portal and the user authenticates there.
-6. Kasm authorizes the user and starts their assigned remote Workspace.
+3. LXDE starts its standard panel and desktop, with two visible desktop shortcuts and a local portal selector.
+4. Firefox ESR remains manual; the user chooses the DevNode01 portal or the direct Cloud Workspaces entry point.
+5. The browser connects to the selected HTTPS destination and the user authenticates there.
+6. The hosted service authorizes the user and starts the assigned remote Workspace.
 7. Athena is accessed inside that remote Workspace, if the Athena workspace has been deployed and assigned to that user.
 
 The local gateway reports only browser/network-interface status; navigator.onLine does not prove DNS, TLS or portal availability.
@@ -60,7 +61,7 @@ These two projects should not be conflated. The Athena application source, deplo
 
 ## Network and TLS boundary
 
-The client opens HTTPS only to the configured portal URL. It does not bypass certificate validation or embed a private CA or certificate exception. If the domain is not reachable, the user should check DNS, routing, firewall and TLS from the actual deployment environment.
+The client opens HTTPS only to one of the two configured hostnames: `devnode01.papadimitriou.pro` or `workspaces.devnode01.eu`. It does not bypass certificate validation or embed a private CA or certificate exception. If the domain is not reachable, the user should check DNS, routing, firewall and TLS from the actual deployment environment.
 
 The domain is an intended portal target in the image. Repository changes and QEMU boot tests cannot confirm that its DNS record, reverse proxy, TLS certificate or Kasm service is online.
 
@@ -68,6 +69,7 @@ The domain is an intended portal target in the image. Repository changes and QEM
 
 - Boot and network configuration work without requiring a network connection during the local startup sequence.
 - The X11 authorization cookie is available to the unprivileged desktop user and the display can be queried successfully.
+- A physical monitor output is connected and has an active XRandR mode before the desktop-ready marker is emitted.
 - The standard LXDE session, panel and PCManFM desktop start as the unprivileged user.
 - Firefox ESR creates a visible X11 window on the local gateway as an unprivileged user.
 - Portal link uses HTTPS and is exact.

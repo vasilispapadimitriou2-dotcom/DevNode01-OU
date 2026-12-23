@@ -91,7 +91,7 @@ rm -f "${LOG_PATH}" "${SCREENSHOT_PATH}"
 qemu-system-x86_64 \
   -machine q35,accel=tcg \
   -m 5120 \
-  -vga std \
+  -device virtio-vga \
   -drive "if=none,id=usbboot,format=raw,readonly=on,file=${IMAGE_PATH}" \
   -device qemu-xhci,id=usb-controller \
   -device usb-storage,drive=usbboot,bootindex=1 \
@@ -212,6 +212,7 @@ for marker in \
   DEVNODE01_KASM_GATEWAY_OK \
   DEVNODE01_X11_AUTH_READY \
   DEVNODE01_XORG_OK \
+  DEVNODE01_DISPLAY_OUTPUT_OK \
   DEVNODE01_LXDE_STARTING \
   DEVNODE01_LXDE_COMPONENTS_OK \
   DEVNODE01_DESKTOP_READY; do

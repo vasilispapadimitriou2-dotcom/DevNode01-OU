@@ -1,12 +1,13 @@
-# DevNode01 OS Cloud Workspaces Client — Architecture
+# DevNode01 OS - Cloud Workspaces Client — Architecture
 
 ## Product boundary
 
-DevNode01 OS Cloud Workspaces Client is a non-installable x86_64 UEFI Live client for a separately hosted Kasm Workspaces deployment. It does not host Kasm, create containers, manage users, run Athena, expose application APIs or act as a general-purpose local desktop.
+DevNode01 OS - Cloud Workspaces Client is a non-installable x86_64 UEFI Live client for a separately hosted Kasm Workspaces deployment. It does not host Kasm, create containers, manage users, run Athena, expose application APIs or act as a general-purpose local desktop.
 
-Its local responsibilities are limited to booting the PC, identifying hardware, providing network connectivity, presenting a minimal desktop and opening the configured HTTPS portal:
+Its local responsibilities are limited to booting the PC, identifying hardware, providing network connectivity, presenting a minimal desktop and opening either of the two configured HTTPS entry points:
 
-https://devnode01.papadimitriou.pro
+- https://devnode01.papadimitriou.pro
+- https://workspaces.devnode01.eu
 
 ## Boot chain
 
@@ -14,9 +15,9 @@ https://devnode01.papadimitriou.pro
 2. GRUB starts the custom Linux kernel and a small static BusyBox/musl initramfs.
 3. The initramfs discovers the boot medium, mounts the read-only SquashFS root, creates a tmpfs OverlayFS upper layer and switches root.
 4. The custom root init starts udev, D-Bus and NetworkManager. Missing network connectivity does not stop the local boot.
-5. Xorg starts on the local VT with TCP listening disabled. The standard LXDE session (Openbox-LXDE, LXPanel and PCManFM) runs for the unprivileged devnode user.
-6. Firefox ESR launches with a temporary profile and displays the local static gateway page.
-7. The user opens the Kasm portal over HTTPS. Authentication, session creation and remote applications are handled by the hosted Kasm service.
+5. Xorg starts on the local VT with TCP listening disabled. The session activates a connected monitor mode, disables DPMS/blanking, then starts standard LXDE for the unprivileged devnode user.
+6. Firefox ESR remains stopped until the user selects the portal selector or one of the desktop shortcuts; it uses a temporary profile.
+7. The user opens one of the two configured HTTPS destinations. Authentication and remote workspace lifecycle remain server-side.
 8. If graphics or the browser fails, the keyboard Control Center offers read-only diagnostics and an emergency shell.
 
 ## Runtime components
@@ -31,7 +32,7 @@ https://devnode01.papadimitriou.pro
 | Network | NetworkManager + NetworkManager applet + wpa_supplicant |
 | Browser | Firefox ESR kiosk, volatile profile |
 | Local landing page | Static HTML/CSS/JS under /usr/share/devnode01/gateway |
-| Remote service | Hosted Kasm Workspaces at devnode01.papadimitriou.pro |
+| Remote services | Hosted entry points: devnode01.papadimitriou.pro and workspaces.devnode01.eu |
 | Local AI / API services | None |
 | Installer / Server | Not included |
 
@@ -65,7 +66,7 @@ Athena is not considered deployed until its dedicated Kasm workspace image and s
 - The image contains no portal password, API key, service token or SSH private key.
 - The X server listens only on the local display, not a LAN interface.
 - The gateway page contains a fixed HTTPS link and no remote JavaScript, analytics, fonts or third-party assets.
-- QEMU verifies UEFI USB boot, the X11/LXDE session, Firefox window and screenshot only; it cannot certify physical GPU acceleration, external DNS, TLS, authentication or a Kasm workspace.
+- QEMU verifies UEFI USB boot, the X11/LXDE session, active display mode and screenshot only; it cannot certify physical GPU acceleration, external DNS, TLS, authentication or a Kasm workspace.
 
 ## Storage
 

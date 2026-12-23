@@ -1,5 +1,5 @@
-NAME="DevNode01 OS Cloud Workspaces Client"
-PRETTY_NAME="DevNode01 OS Cloud Workspaces Client 0.1.0-alpha.9"
+NAME="DevNode01 OS"
+PRETTY_NAME="DevNode01 OS - Cloud Workspaces Client 0.1.0-alpha.9"
 ID=devnode01
 ID_LIKE=linux
 VERSION_ID="0.1.0-alpha.9"

@@ -35,13 +35,26 @@ if grep -Eq 'firefox-esr|devnode01-launch-browser' <<<"$AUTOSTART_BLOCK"; then
   exit 1
 fi
 grep -Fq 'Exec=/usr/local/bin/devnode01-launch-browser' "$ROOTFS_BUILD"
-grep -Fq 'Name=DevNode01 Kasm Workspace' "$ROOTFS_BUILD"
+grep -Fq 'Name=DevNode01 Portal Selector' "$ROOTFS_BUILD"
+grep -Fq 'devnode01.papadimitriou.pro' "$ROOTFS_BUILD"
+grep -Fq 'workspaces.devnode01.eu' "$ROOTFS_BUILD"
+grep -Fq 'desktop-items-0.conf' "$ROOTFS_BUILD"
+grep -Fq 'desktop_bg=#163e4d' "$ROOTFS_BUILD"
+grep -Fq 'xserver-xorg-video-amdgpu' "$ROOTFS_BUILD"
+grep -Fq '/usr/bin/xrandr' "$ROOTFS_BUILD"
+grep -Fq '/usr/bin/xsetroot' "$ROOTFS_BUILD"
+grep -Fq 'Exec=/usr/local/bin/devnode01-launch-browser https://devnode01.papadimitriou.pro' "$ROOTFS_BUILD"
+grep -Fq 'Exec=/usr/local/bin/devnode01-launch-browser https://workspaces.devnode01.eu' "$ROOTFS_BUILD"
 grep -Fq 'Hidden=true' "$ROOTFS_BUILD"
 
 grep -Fq '/usr/bin/startlxde' "$SESSION"
 grep -Fq 'XAUTHORITY="$XAUTHORITY"' "$SESSION"
 grep -Fq 'setpriv --reuid=devnode' "$SESSION"
 grep -Fq 'xset q' "$SESSION"
+grep -Fq 'xrandr --auto' "$SESSION"
+grep -Fq 'xsetroot -solid' "$SESSION"
+grep -Fq 'DEVNODE01_DISPLAY_OUTPUT_OK' "$SESSION"
+grep -Fq 'display-output-ready' "$SESSION"
 grep -Fq 'timeout 10s' "$SESSION"
 grep -Fq 'startx /usr/local/bin/devnode-session -- :0 vt1' "$ROOT_INIT"
 grep -Fq 'chown root:devnode "$XAUTHORITY"' "$SESSION"
@@ -76,7 +89,9 @@ if grep -Fq '/dev/console' "$BROWSER"; then
   exit 1
 fi
 
+grep -Fq 'DEVNODE01_DISPLAY_OUTPUT_OK' "$SMOKE"
 grep -Fq 'DEVNODE01_DESKTOP_READY' "$SMOKE"
+grep -Fq -- '-device virtio-vga' "$SMOKE"
 if grep -Fq 'DEVNODE01_BROWSER_WINDOW_OK' "$SMOKE"; then
   echo "QEMU boot test must not require Firefox auto-start." >&2
   exit 1
@@ -88,4 +103,4 @@ if grep -Fq 'openbox-session' "$SESSION" || grep -Fq 'tint2' "$ROOTFS_BUILD"; th
 fi
 
 echo "LXDE desktop/session regression tests: PASS"
-echo "LXDE-only boot, desktop-ready watchdog marker, manual Kasm menu launcher, corrected DISPLAY and unprivileged logging: present"
+echo "Active display mode, visible fallback background, dual manual portal shortcuts and QEMU VirtIO GUI gate: present"

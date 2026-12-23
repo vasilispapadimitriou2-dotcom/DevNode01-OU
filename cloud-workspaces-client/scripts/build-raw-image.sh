@@ -14,7 +14,8 @@ KERNEL_FINGERPRINT="647F28654894E3BD457199BE38DBBDC86092693E"
 KERNEL_ARCHIVE="linux-${KERNEL_VERSION}.tar.xz"
 KERNEL_SIGNATURE="linux-${KERNEL_VERSION}.tar.sign"
 BUSYBOX_ARCHIVE="busybox-${BUSYBOX_VERSION}.tar.bz2"
-KASM_PORTAL_URL="https://devnode01.papadimitriou.pro"
+DEVNODE01_PORTAL_URL="https://devnode01.papadimitriou.pro"
+WORKSPACES_PORTAL_URL="https://workspaces.devnode01.eu"
 
 mkdir -p "${WORK_DIR}/sources" "${WORK_DIR}/kernel-build" "${WORK_DIR}/rootfs" "${WORK_DIR}/iso-root" "${DIST_DIR}"
 WORK_DIR="$(cd -- "${WORK_DIR}" && pwd)"
@@ -61,6 +62,12 @@ make -C "${KERNEL_SRC}" O="${KERNEL_BUILD}" olddefconfig
 for option in CONFIG_DRM_I915 CONFIG_DRM_XE; do
   grep -q "^${option}=m$" "${KERNEL_BUILD}/.config" || {
     echo "Required Intel graphics kernel module ${option}=m was not enabled." >&2
+    exit 1
+  }
+done
+for option in CONFIG_DRM_AMDGPU CONFIG_DRM_AMD_DC CONFIG_DRM_VIRTIO_GPU; do
+  grep -q "^${option}=y$" "${KERNEL_BUILD}/.config" || {
+    echo "Required built-in display support ${option}=y was not enabled." >&2
     exit 1
   }
 done
@@ -137,7 +144,7 @@ install -D -m 0755 "${PROJECT_DIR}/desktop/root-init" "${ROOTFS}/sbin/init"
 install -D -m 0755 "${PROJECT_DIR}/desktop/session.sh" "${ROOTFS}/usr/local/bin/devnode-session"
 install -D -m 0755 "${PROJECT_DIR}/desktop/launch-kasm-browser.sh" "${ROOTFS}/usr/local/bin/devnode01-launch-browser"
 install -D -m 0644 "${PROJECT_DIR}/desktop/README.md" "${ROOTFS}/usr/share/doc/devnode01/client-runtime.md"
-printf 'Product: DevNode01 OS Cloud Workspaces Client\\nPortal URL: %s\\nEdition: x86_64 UEFI Live USB\\nLocal AI: not included\\nAthena AI: delivered inside a separately managed Kasm Workspace\\n' "${KASM_PORTAL_URL}" > "${DIST_DIR}/kasm-client-config.txt"
+printf 'Product: DevNode01 OS - Cloud Workspaces Client\\nDevNode01 Portal: %s\\nCloud Workspaces Portal: %s\\nEdition: x86_64 UEFI Live USB\\nLocal AI: not included\\nAthena AI: delivered inside a separately managed Kasm Workspace\\n' "${DEVNODE01_PORTAL_URL}" "${WORKSPACES_PORTAL_URL}" > "${DIST_DIR}/kasm-client-config.txt"
 
 echo "[8/10] Assembling the read-only desktop root and RAM overlay initramfs"
 install -D -m 0755 "${PROJECT_DIR}/initramfs/usr/sbin/devnode-hwdiag" "${ROOTFS}/usr/sbin/devnode-hwdiag"
@@ -201,6 +208,7 @@ echo "Included ${INTEL_WIFI_FIRMWARE_COUNT} Intel Wi-Fi firmware files in /lib/f
 # AMDGPU and Radeon are built into this kernel, so their firmware must be
 # available from the initramfs before the SquashFS root is mounted.
 GPU_FIRMWARE_SOURCE="${ROOTFS}/usr/lib/firmware"
+if [[ ! -d "${GPU_FIRMWARE_SOURCE}" ]]; then GPU_FIRMWARE_SOURCE="${ROOTFS}/lib/firmware"; fi
 GPU_FIRMWARE_FILE_COUNT=0
 for vendor in amdgpu radeon; do
   source_dir="${GPU_FIRMWARE_SOURCE}/${vendor}"
@@ -215,7 +223,17 @@ if [[ "${GPU_FIRMWARE_FILE_COUNT}" -eq 0 ]]; then
   echo "Required AMDGPU/Radeon firmware is missing from the desktop rootfs." >&2
   exit 1
 fi
-echo "Included ${GPU_FIRMWARE_FILE_COUNT} AMDGPU/Radeon firmware files in initramfs for early kernel graphics initialization."
+
+# HP t630: AMD GX-420GI / Carrizo Radeon R7E. The AMDGPU driver is built in,
+# so these firmware blobs must be present in the early initramfs before root switch.
+for firmware in carrizo_ce.bin carrizo_me.bin carrizo_mec.bin carrizo_mec2.bin carrizo_pfp.bin carrizo_rlc.bin carrizo_sdma.bin carrizo_sdma1.bin; do
+  if [[ ! -s "${GPU_FIRMWARE_SOURCE}/amdgpu/${firmware}" || ! -s "${INITRAMFS_ROOT}/lib/firmware/amdgpu/${firmware}" ]]; then
+    echo "Required HP t630 Carrizo GPU firmware is missing from initramfs: ${firmware}" >&2
+    exit 1
+  fi
+done
+echo "Included ${GPU_FIRMWARE_FILE_COUNT} AMDGPU/Radeon firmware files in initramfs."
+echo "HP t630 Carrizo Radeon R7E early firmware preflight: PASS."
 install -D -m 0755 "${PROJECT_DIR}/initramfs/init" "${INITRAMFS_ROOT}/init"
 sudo chown -R root:root "${ROOTFS}"
 sudo chown -R 1000:1000 "${ROOTFS}/home/devnode"
@@ -375,9 +393,10 @@ LAYOUT
 python3 "${PROJECT_DIR}/scripts/validate-raw-gpt.py" "${IMAGE_PATH}"
 
 cat > "${DIST_DIR}/build-info.txt" <<INFO
-Product: DevNode01 OS Cloud Workspaces Client
+Product: DevNode01 OS - Cloud Workspaces Client
 Company: DevNode01 OÜ
-Kasm portal: ${KASM_PORTAL_URL}
+DevNode01 portal: ${DEVNODE01_PORTAL_URL}
+Cloud Workspaces portal: ${WORKSPACES_PORTAL_URL}
 Release: ${RELEASE}
 Edition target: x86_64 PC Cloud Workspaces client; non-installable RAM session
 Firmware target: x86_64 UEFI only; Legacy BIOS unsupported
@@ -389,7 +408,9 @@ BusyBox patch: omit legacy CBQ parsing when Linux UAPI headers lack CBQ definiti
 Athena: not included locally; hosted as a separate Kasm Workspace application
 Driver policy: boot-critical USB/storage/filesystem drivers are built in; Intel i915/Xe and other optional x86_64 drivers are installed as modules and autoloaded by udev; AMD/ATI GPU firmware and Intel Wi-Fi firmware are copied into initramfs for built-in drivers; Intel GPU firmware remains in the live root for modular i915/Xe drivers
 Desktop: Xorg + standard LXDE session (Openbox-LXDE, LXPanel, PCManFM) + Firefox ESR; NetworkManager for Ethernet and Wi-Fi
-Kasm portal: https://devnode01.papadimitriou.pro; opened from the local static gateway page
+Entry point 1: https://devnode01.papadimitriou.pro
+Entry point 2: https://workspaces.devnode01.eu
+AMD graphics: Carrizo Radeon R7E firmware staged in early initramfs for HP t630; XRandR verifies active monitor mode before desktop-ready
 Software Center: not included; hosted applications run inside Kasm Workspaces
 Desktop UI: local static HTML/CSS/JavaScript gateway; no local application server
 Desktop telemetry: read-only local diagnostics; no cloud reporting

@@ -25,7 +25,7 @@ nameserver 8.8.8.8
 RESOLV
 packages=(
   ca-certificates curl wget
-  xserver-xorg-core xserver-xorg-video-all xserver-xorg-video-amdgpu xserver-xorg-input-libinput xinit xauth
+  xserver-xorg-core xserver-xorg-video-all xserver-xorg-video-amdgpu xserver-xorg-video-fbdev xserver-xorg-video-vesa xserver-xorg-input-libinput xinit xauth
   lxde-core lxde-common lxterminal lxpolkit
   firefox-esr
   dbus dbus-x11 udev util-linux kmod kbd
@@ -42,7 +42,7 @@ package_line="$(printf '%s ' "${packages[@]}")"
 echo "[desktop-rootfs] Installing LXDE, the manual Firefox portal launcher and networking stack"
 as_root chroot "$ROOTFS" /usr/bin/apt-get -o Acquire::Check-Valid-Until=false update
 as_root chroot "$ROOTFS" /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends $package_line
-for executable in /usr/bin/startx /usr/bin/xinit /usr/bin/startlxde /usr/bin/lxpanel /usr/bin/pcmanfm /usr/bin/firefox-esr /usr/bin/wmctrl /usr/bin/xauth /usr/bin/openvt; do
+for executable in /usr/bin/startx /usr/bin/xinit /usr/bin/startlxde /usr/bin/lxpanel /usr/bin/pcmanfm /usr/bin/firefox-esr /usr/bin/wmctrl /usr/bin/xauth /usr/bin/openvt /usr/bin/xrandr /usr/bin/xset /usr/bin/xsetroot; do
   as_root test -x "$ROOTFS$executable" || { echo "Required LXDE/client executable is missing: $executable" >&2; exit 1; }
 done
 for executable in /usr/bin/glxinfo /usr/bin/vulkaninfo /usr/bin/vainfo; do
@@ -92,6 +92,8 @@ WIRED
 as_root chmod 0600 "$ROOTFS/etc/NetworkManager/system-connections/DevNode01-Wired.nmconnection"
 # Use packaged LXDE session configuration; no custom desktop shell is shipped.
 as_root install -d -m 0755 "$ROOTFS/home/devnode/.config/lxsession/LXDE"
+as_root install -d -m 0755 "$ROOTFS/home/devnode/.config/pcmanfm/LXDE"
+as_root install -d -m 0755 "$ROOTFS/home/devnode/Desktop"
 as_root tee "$ROOTFS/home/devnode/.config/lxsession/LXDE/desktop.conf" >/dev/null <<'DESKTOP'
 [Session]
 window_manager=openbox-lxde
@@ -102,21 +104,56 @@ as_root tee "$ROOTFS/home/devnode/.config/lxsession/LXDE/autostart" >/dev/null <
 @lxpolkit
 @nm-applet --indicator
 AUTOSTART
+as_root tee "$ROOTFS/home/devnode/.config/pcmanfm/LXDE/desktop-items-0.conf" >/dev/null <<'PCMANFM'
+[*]
+wallpaper_mode=color
+wallpaper=
+desktop_bg=#163e4d
+desktop_fg=#ffffff
+desktop_shadow=#000000
+desktop_font=Sans 10
+show_wm_menu=1
+PCMANFM
 # Expose the hosted Kasm portal as an explicit user action in the LXDE menu.
 # Firefox is not part of the boot/autostart path.
 as_root install -d -m 0755 "$ROOTFS/usr/share/applications"
-as_root tee "$ROOTFS/usr/share/applications/devnode01-kasm-workspace.desktop" >/dev/null <<'PORTAL'
+as_root tee "$ROOTFS/usr/share/applications/devnode01-portal-selector.desktop" >/dev/null <<'PORTAL'
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=DevNode01 Kasm Workspace
-Comment=Open the hosted DevNode01 Kasm Workspaces portal
+Name=DevNode01 Portal Selector
+Comment=Choose a DevNode01 hosted entry point
 Exec=/usr/local/bin/devnode01-launch-browser
 Icon=firefox-esr
 Terminal=false
 Categories=Network;WebBrowser;
 StartupNotify=true
 PORTAL
+as_root tee "$ROOTFS/home/devnode/Desktop/devnode01-portal.desktop" >/dev/null <<'DEVNODEPORTAL'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DevNode01 Portal
+Comment=Open the DevNode01 main portal
+Exec=/usr/local/bin/devnode01-launch-browser https://devnode01.papadimitriou.pro
+Icon=firefox-esr
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+DEVNODEPORTAL
+as_root tee "$ROOTFS/home/devnode/Desktop/cloud-workspaces.desktop" >/dev/null <<'WORKSPACESPORTAL'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Cloud Workspaces
+Comment=Open the direct Cloud Workspaces portal
+Exec=/usr/local/bin/devnode01-launch-browser https://workspaces.devnode01.eu
+Icon=firefox-esr
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+WORKSPACESPORTAL
+as_root chmod 0755 "$ROOTFS/home/devnode/Desktop/devnode01-portal.desktop" "$ROOTFS/home/devnode/Desktop/cloud-workspaces.desktop"
 # Light Locker crashes under the minimal Live session's GLib/DBus setup and
 # is not needed for this single-user, volatile USB client. Override its XDG
 # autostart entry instead of letting it race desktop/browser initialization.
