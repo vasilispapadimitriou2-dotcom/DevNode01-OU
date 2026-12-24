@@ -79,17 +79,27 @@ try_proc_partition_devices() {
   mkdir -p /tmp
   awk 'NF == 4 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { print $1, $2, $4 }' \
     /proc/partitions > /tmp/devnode-partitions.list 2>/dev/null || return 1
-  while read -r major_number minor_number name; do
-    case "$name" in
-      sr*) removable=1 ;;
-      sd*) removable=1 ;;
-      *) continue ;;
-    esac
-    [ "$removable" -eq 1 ] || continue
-    case "$major_number:$minor_number" in *[!0-9:]*|:|*:) continue ;; esac
-    [ -b "/dev/$name" ] || mknod "/dev/$name" b "$major_number" "$minor_number" 2>/dev/null || true
-    try_live_device "/dev/$name" && return 0
-  done < /tmp/devnode-partitions.list
+
+  # Probe real partition entries before whole disks. Opening a whole-disk
+  # filesystem first can claim the device and make its partition nodes report
+  # "Can't open blockdev". /proc/partitions is the source of truth here.
+  for pass in partitions disks; do
+    while read -r major_number minor_number name; do
+      case "$name" in
+        sr*) [ "$pass" = "disks" ] || continue ;;
+        sd*)
+          case "$name" in
+            sd*[0-9]) [ "$pass" = "partitions" ] || continue ;;
+            *) [ "$pass" = "disks" ] || continue ;;
+          esac
+          ;;
+        *) continue ;;
+      esac
+      case "$major_number:$minor_number" in *[!0-9:]*|:|*:) continue ;; esac
+      [ -b "/dev/$name" ] || mknod "/dev/$name" b "$major_number" "$minor_number" 2>/dev/null || true
+      try_live_device "/dev/$name" && return 0
+    done < /tmp/devnode-partitions.list
+  done
   return 1
 }
 
@@ -101,32 +111,11 @@ try_fallback_cdrom() {
   try_live_device /dev/sr0
 }
 
-# Last-resort SCSI disk enumeration. USB mass-storage devices use the Linux
-# sd major (8 for the first 16 disks). This path still works if /sys/block and
-# /proc/partitions are temporarily empty. All probing is read-only and the
-# unique media marker is required for FAT32 candidates.
-try_fallback_scsi_disks() {
-  disk_index=0
-  for letter in a b c d e f g h; do
-    disk_minor=$((disk_index * 16))
-    disk_name="sd$letter"
-    [ -b "/dev/$disk_name" ] || mknod "/dev/$disk_name" b 8 "$disk_minor" 2>/dev/null || true
-    try_live_device "/dev/$disk_name" && return 0
-    partition=1
-    while [ "$partition" -le 15 ]; do
-      part_name="${disk_name}${partition}"
-      part_minor=$((disk_minor + partition))
-      [ -b "/dev/$part_name" ] || mknod "/dev/$part_name" b 8 "$part_minor" 2>/dev/null || true
-      try_live_device "/dev/$part_name" && return 0
-      partition=$((partition + 1))
-    done
-    disk_index=$((disk_index + 1))
-  done
-  return 1
-}
-
-# The SquashFS is stored separately on the hybrid ISO. Search optical media
-# and removable USB media, including USB partition nodes (e.g. /dev/sda1).
+# Find the Live media using only block devices that the kernel actually
+# reports. Probe partitions before their parent disks: mounting the whole
+# device first can prevent the kernel from opening its partition block nodes.
+# The unique marker is required for FAT32 candidates; all mounts are read-only.
+echo "DEVNODE01_INITRAMFS_MEDIA_SCAN_BEGIN" > /dev/console
 ISO_DEVICE=""
 attempt=0
 while [ "$attempt" -lt 30 ] && [ -z "$ISO_DEVICE" ]; do
@@ -134,14 +123,10 @@ while [ "$attempt" -lt 30 ] && [ -z "$ISO_DEVICE" ]; do
   for sysdev in /sys/block/sr* /sys/block/sd*; do
     [ -d "$sysdev" ] || continue
     name=${sysdev##*/}
-    # Search SCSI disks even when firmware reports removable=0. Only a
-    # matching DevNode01 marker is accepted, and every candidate is mounted
-    # read-only, so the internal SSD is never modified.
     case "$name" in sr*|sd*) : ;; *) continue ;; esac
 
-    ensure_block_node "$sysdev" "$name" || true
-    try_live_device "/dev/$name" && break
-
+    # Partitions are scanned first so the boot disk is never claimed by a
+    # speculative whole-disk mount before its FAT32 Live partition is tried.
     for partition in "$sysdev"/"$name"*; do
       [ -d "$partition" ] || continue
       part_name=${partition##*/}
@@ -149,15 +134,16 @@ while [ "$attempt" -lt 30 ] && [ -z "$ISO_DEVICE" ]; do
       try_live_device "/dev/$part_name" && break
     done
     [ -n "$ISO_DEVICE" ] && break
+
+    # Whole-device probing remains available for optical media and hybrid ISOs.
+    ensure_block_node "$sysdev" "$name" || true
+    try_live_device "/dev/$name" && break
   done
   if [ -z "$ISO_DEVICE" ]; then
     try_proc_partition_devices || true
   fi
   if [ -z "$ISO_DEVICE" ]; then
     try_fallback_cdrom || true
-  fi
-  if [ -z "$ISO_DEVICE" ]; then
-    try_fallback_scsi_disks || true
   fi
   [ -n "$ISO_DEVICE" ] || sleep 1
   attempt=$((attempt + 1))
@@ -179,10 +165,12 @@ if [ -z "$ISO_DEVICE" ]; then
   exec /bin/sh
 fi
 
+echo "DEVNODE01_LIVE_MEDIA_FOUND device=$ISO_DEVICE filesystem=$LIVE_MEDIA_FS" > /dev/console
 if ! mount -t squashfs -o loop,ro /mnt/iso/boot/rootfs.squashfs /mnt/lower; then
   echo "Unable to mount DevNode01 Live SquashFS from boot media." > /dev/console
   exec /bin/sh
 fi
+echo "DEVNODE01_SQUASHFS_MOUNTED" > /dev/console
 if ! mount -t tmpfs -o mode=0700,size=70% tmpfs /mnt/upper; then
   echo "Unable to mount RAM overlay storage." > /dev/console
   exec /bin/sh
@@ -193,15 +181,39 @@ if ! mount -t overlay overlay -o lowerdir=/mnt/lower,upperdir=/mnt/upper/upper,w
   exec /bin/sh
 fi
 
+echo "DEVNODE01_RAM_OVERLAY_MOUNTED" > /dev/console
 mkdir -p /newroot/var/lib/devnode-live/lower /newroot/var/lib/devnode-live/upper /newroot/var/lib/devnode-live/media
 chmod 0700 /newroot/var/lib/devnode-live
-mount -o move /mnt/lower /newroot/var/lib/devnode-live/lower
-mount -o move /mnt/upper /newroot/var/lib/devnode-live/upper
+if ! mount -o move /mnt/lower /newroot/var/lib/devnode-live/lower; then
+  echo "DEVNODE01_BOOT_ERROR: unable to retain SquashFS lower mount" > /dev/console
+  exec /bin/sh
+fi
+if ! mount -o move /mnt/upper /newroot/var/lib/devnode-live/upper; then
+  echo "DEVNODE01_BOOT_ERROR: unable to retain RAM overlay mount" > /dev/console
+  exec /bin/sh
+fi
 # Retain the ISO mount because the loop-backed SquashFS depends on its file.
-mount -o move /mnt/iso /newroot/var/lib/devnode-live/media
+if ! mount -o move /mnt/iso /newroot/var/lib/devnode-live/media; then
+  echo "DEVNODE01_BOOT_ERROR: unable to retain boot-media mount" > /dev/console
+  exec /bin/sh
+fi
 mkdir -p /newroot/proc /newroot/sys /newroot/dev /newroot/dev/pts
-mount -o move /proc /newroot/proc
-mount -o move /sys /newroot/sys
-mount -o move /dev /newroot/dev
+if ! mount -o move /proc /newroot/proc; then
+  echo "DEVNODE01_BOOT_ERROR: unable to move procfs" > /dev/console
+  exec /bin/sh
+fi
+if ! mount -o move /sys /newroot/sys; then
+  echo "DEVNODE01_BOOT_ERROR: unable to move sysfs" > /dev/console
+  exec /bin/sh
+fi
+if ! mount -o move /dev /newroot/dev; then
+  echo "DEVNODE01_BOOT_ERROR: unable to move devtmpfs" > /dev/console
+  exec /bin/sh
+fi
 echo "DEVNODE01_BOOT_OK" > /newroot/dev/console
-exec switch_root /newroot /sbin/init
+echo "DEVNODE01_SWITCH_ROOT_START" > /newroot/dev/console
+if ! switch_root /newroot /sbin/init; then
+  echo "DEVNODE01_BOOT_ERROR: switch_root failed" > /dev/console
+  exec /bin/sh
+fi
+exec /bin/sh
