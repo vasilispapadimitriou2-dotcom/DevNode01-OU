@@ -42,12 +42,21 @@ echo "DEVNODE01_KASM_GATEWAY_OK" > /dev/console
 echo "DEVNODE01_PORTAL_URL=https://devnode01.papadimitriou.pro" > /dev/console
 echo "DEVNODE01_WORKSPACES_URL=https://workspaces.devnode01.eu" > /dev/console
 echo "No local AI model, inference server, Athena bridge or API credentials are included." > /dev/console
-# Bring up device management and networking without requiring an Internet link.
+# Bring up device management without re-probing the boot disk. The Live
+# media is already mounted read-only and must not be re-opened by a broad
+# block-device coldplug scan. devtmpfs provides the device nodes; udev only
+# refreshes the desktop/network-related subsystems needed by this client.
 if command -v systemd-udevd >/dev/null 2>&1; then
   systemd-udevd --daemon >/run/devnode01/udev.log 2>&1 || true
-  udevadm trigger --action=add >/run/devnode01/udev-trigger.log 2>&1 || true
-  udevadm settle --timeout=10 >/run/devnode01/udev-settle.log 2>&1 || true
+  if command -v udevadm >/dev/null 2>&1; then
+    for subsystem in drm input net tty; do
+      udevadm trigger --action=add --subsystem-match="$subsystem" \
+        >>/run/devnode01/udev-trigger.log 2>&1 || true
+    done
+    udevadm settle --timeout=5 >/run/devnode01/udev-settle.log 2>&1 || true
+  fi
 fi
+echo "DEVNODE01_UDEV_READY" > /dev/console
 if command -v lspci >/dev/null 2>&1; then lspci -nnk > /run/devnode01/pci-drivers.log 2>&1 || true; fi
 if command -v lsusb >/dev/null 2>&1; then lsusb -t > /run/devnode01/usb-drivers.log 2>&1 || true; fi
 if command -v dbus-daemon >/dev/null 2>&1; then
