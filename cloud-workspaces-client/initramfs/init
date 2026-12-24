@@ -220,7 +220,7 @@ if [ ! -x /newroot/sbin/init ]; then
   echo "DEVNODE01_BOOT_ERROR: /sbin/init is missing or not executable" > /newroot/dev/console
   exec /bin/sh
 fi
-if ! awk '$2 == "/newroot" { found=1 } END { exit found ? 0 : 1 }' /proc/mounts; then
+if ! awk '$2 == "/newroot" { found=1 } END { exit found ? 0 : 1 }' /newroot/proc/mounts; then
   echo "DEVNODE01_BOOT_ERROR: /newroot is not a mounted root filesystem" > /newroot/dev/console
   exec /bin/sh
 fi
