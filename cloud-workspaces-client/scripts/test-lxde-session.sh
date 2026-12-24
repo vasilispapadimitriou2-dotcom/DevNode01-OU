@@ -6,8 +6,9 @@ ROOT_INIT="$PROJECT_DIR/desktop/root-init"
 SESSION="$PROJECT_DIR/desktop/session.sh"
 BROWSER="$PROJECT_DIR/desktop/launch-kasm-browser.sh"
 SMOKE="$PROJECT_DIR/scripts/smoke-test-raw-image.sh"
+INITRAMFS_INIT="$PROJECT_DIR/initramfs/init"
 
-for path in "$ROOTFS_BUILD" "$ROOT_INIT" "$SESSION" "$BROWSER" "$SMOKE"; do
+for path in "$ROOTFS_BUILD" "$ROOT_INIT" "$SESSION" "$BROWSER" "$SMOKE" "$INITRAMFS_INIT"; do
   test -s "$path" || { echo "Missing LXDE runtime/test file: $path" >&2; exit 1; }
 done
 
@@ -80,6 +81,24 @@ grep -Fq 'desktop-session-ready' "$ROOT_INIT"
 grep -Fq 'sleep 180' "$ROOT_INIT"
 grep -Fq 'ps -ef' "$ROOT_INIT"
 grep -Fq '/usr/bin/openvt' "$ROOTFS_BUILD"
+
+# Boot-media discovery must use real sysfs/proc devices, probe partitions
+# before whole disks, and never fabricate sd[a-h] nodes by guessed major/minor.
+if grep -Fq 'try_fallback_scsi_disks' "$INITRAMFS_INIT"; then
+  echo "Unsafe guessed SCSI block-device fallback is still present." >&2
+  exit 1
+fi
+grep -Fq 'DEVNODE01_INITRAMFS_MEDIA_SCAN_BEGIN' "$INITRAMFS_INIT"
+grep -Fq 'DEVNODE01_LIVE_MEDIA_FOUND' "$INITRAMFS_INIT"
+grep -Fq 'DEVNODE01_SWITCH_ROOT_START' "$INITRAMFS_INIT"
+grep -Fq 'DEVNODE01_UDEV_READY' "$ROOT_INIT"
+for subsystem in drm input net; do
+  grep -Fq -- "--subsystem-match=$subsystem" "$ROOT_INIT"
+done
+if grep -Fq 'udevadm trigger --action=add >' "$ROOT_INIT"; then
+  echo "Broad udev coldplug would re-probe the mounted Live boot disk." >&2
+  exit 1
+fi
 
 grep -Fq 'DISPLAY=${DISPLAY:-:0}' "$BROWSER"
 grep -Fq 'XAUTHORITY=${XAUTHORITY:-/run/devnode01/Xauthority}' "$BROWSER"
