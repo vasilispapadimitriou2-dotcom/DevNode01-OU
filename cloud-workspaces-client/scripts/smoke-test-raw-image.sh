@@ -128,7 +128,7 @@ fi
 
 # Allow the desktop panel and background to finish painting before taking the image.
 sleep 5
-python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PPM_PATH}" <<'PYSCREEN'
+if ! python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PPM_PATH}" <<'PYSCREEN'
 import os
 import socket
 import sys
@@ -174,9 +174,16 @@ finally:
 deadline = time.monotonic() + 10
 while not os.path.isfile(ppm_path) or os.path.getsize(ppm_path) <= 1024:
     if time.monotonic() >= deadline:
-        raise SystemExit("QEMU did not produce the PPM desktop screenshot.")
+        detail = response.decode(errors="replace").strip() or "(monitor returned no text)"
+        raise SystemExit("QEMU did not produce the PPM desktop screenshot; monitor response: " + detail)
     time.sleep(0.2)
 PYSCREEN
+then
+  echo "QEMU screenshot capture failed; serial and emulator diagnostics follow:" >&2
+  cat "${LOG_PATH}" >&2 || true
+  cat "${PREFLIGHT_DIR}/qemu-stderr.log" >&2 || true
+  exit 1
+fi
 
 test -s "${SCREENSHOT_PPM_PATH}"
 python3 - "${SCREENSHOT_PPM_PATH}" "${SCREENSHOT_PATH}" <<'PYPNG'
