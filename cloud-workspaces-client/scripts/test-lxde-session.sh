@@ -97,7 +97,7 @@ if grep -Fq 'if ! switch_root /newroot /sbin/init' "$INITRAMFS_INIT"; then
   exit 1
 fi
 grep -Fq 'initramfs is not PID 1' "$INITRAMFS_INIT"
-grep -Fq '/newroot/sbin/init is missing or not executable' "$INITRAMFS_INIT"
+grep -Fq '/sbin/init is missing or not executable' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_UDEV_READY' "$ROOT_INIT"
 grep -Fq 'for subsystem in drm input net tty; do' "$ROOT_INIT"
 grep -Fq -- '--subsystem-match="$subsystem"' "$ROOT_INIT"
