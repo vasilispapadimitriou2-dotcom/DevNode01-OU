@@ -92,9 +92,9 @@ grep -Fq 'DEVNODE01_INITRAMFS_MEDIA_SCAN_BEGIN' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_LIVE_MEDIA_FOUND' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_SWITCH_ROOT_START' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_UDEV_READY' "$ROOT_INIT"
-for subsystem in drm input net; do
-  grep -Fq -- "--subsystem-match=$subsystem" "$ROOT_INIT"
-done
+grep -Fq 'for subsystem in drm input net tty; do' "$ROOT_INIT"
+grep -Fq -- '--subsystem-match="$subsystem"' "$ROOT_INIT"
+grep -Fq 'for pass in partitions disks; do' "$INITRAMFS_INIT"
 if grep -Fq 'udevadm trigger --action=add >' "$ROOT_INIT"; then
   echo "Broad udev coldplug would re-probe the mounted Live boot disk." >&2
   exit 1
