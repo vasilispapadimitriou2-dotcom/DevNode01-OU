@@ -212,8 +212,8 @@ if ! mount -o move /dev /newroot/dev; then
 fi
 # BusyBox switch_root must replace the initramfs PID 1 process. Running it
 # inside an if/command substitution forks a child and fails with its usage.
-if [ "$" -ne 1 ]; then
-  echo "DEVNODE01_BOOT_ERROR: initramfs is not PID 1 (pid=$)" > /newroot/dev/console
+if [ "$$" -ne 1 ]; then
+  echo "DEVNODE01_BOOT_ERROR: initramfs is not PID 1 (pid=$$)" > /newroot/dev/console
   exec /bin/sh
 fi
 if [ ! -x /newroot/sbin/init ]; then
