@@ -210,10 +210,21 @@ if ! mount -o move /dev /newroot/dev; then
   echo "DEVNODE01_BOOT_ERROR: unable to move devtmpfs" > /dev/console
   exec /bin/sh
 fi
-echo "DEVNODE01_BOOT_OK" > /newroot/dev/console
-echo "DEVNODE01_SWITCH_ROOT_START" > /newroot/dev/console
-if ! switch_root /newroot /sbin/init; then
-  echo "DEVNODE01_BOOT_ERROR: switch_root failed" > /dev/console
+# BusyBox switch_root must replace the initramfs PID 1 process. Running it
+# inside an if/command substitution forks a child and fails with its usage.
+if [ "$" -ne 1 ]; then
+  echo "DEVNODE01_BOOT_ERROR: initramfs is not PID 1 (pid=$)" > /newroot/dev/console
   exec /bin/sh
 fi
-exec /bin/sh
+if [ ! -x /newroot/sbin/init ]; then
+  echo "DEVNODE01_BOOT_ERROR: /sbin/init is missing or not executable" > /newroot/dev/console
+  exec /bin/sh
+fi
+if ! awk '$2 == "/newroot" { found=1 } END { exit found ? 0 : 1 }' /proc/mounts; then
+  echo "DEVNODE01_BOOT_ERROR: /newroot is not a mounted root filesystem" > /newroot/dev/console
+  exec /bin/sh
+fi
+echo "DEVNODE01_BOOT_OK" > /newroot/dev/console
+echo "DEVNODE01_SWITCH_ROOT_START" > /newroot/dev/console
+# exec preserves PID 1, which is mandatory for BusyBox switch_root.
+exec switch_root /newroot /sbin/init

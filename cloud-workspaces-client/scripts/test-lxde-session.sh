@@ -91,6 +91,13 @@ fi
 grep -Fq 'DEVNODE01_INITRAMFS_MEDIA_SCAN_BEGIN' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_LIVE_MEDIA_FOUND' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_SWITCH_ROOT_START' "$INITRAMFS_INIT"
+grep -Fq 'exec switch_root /newroot /sbin/init' "$INITRAMFS_INIT"
+if grep -Fq 'if ! switch_root /newroot /sbin/init' "$INITRAMFS_INIT"; then
+  echo "switch_root must exec from PID 1, not run as a child process." >&2
+  exit 1
+fi
+grep -Fq 'initramfs is not PID 1' "$INITRAMFS_INIT"
+grep -Fq '/newroot/sbin/init is missing or not executable' "$INITRAMFS_INIT"
 grep -Fq 'DEVNODE01_UDEV_READY' "$ROOT_INIT"
 grep -Fq 'for subsystem in drm input net tty; do' "$ROOT_INIT"
 grep -Fq -- '--subsystem-match="$subsystem"' "$ROOT_INIT"
