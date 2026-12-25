@@ -40,7 +40,7 @@ jobs:
       - name: Run Software Store safety tests
         env:
           PYTHONPATH: devnode01/software-center
-        run: python3 -m unittest -v devnode01/software-center/test_server.py
+        run: python3 -m unittest discover -s devnode01/software-center -p 'test_*.py' -v
       - name: Verify Arch Live feature gates
         run: |
           grep -q "bootmodes=('uefi.systemd-boot')" devnode01/scripts/build-arch-live.sh
