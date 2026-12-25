@@ -31,8 +31,19 @@ The included GGUF file is `Llama-3.2-1B-Instruct-Q4_K_M.gguf`, from `bartowski/L
 
 `6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83`
 
+## Offline English speech recognition
+
+The Live image bundles Vosk API (vosk-api and python-vosk, Arch Linux package versions recorded in the build package manifest) and the vosk-model-small-en-us-0.15 acoustic/language model. The upstream Vosk model catalogue identifies this model as Apache-2.0. The archive is verified during the build with SHA-256:
+
+`30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498`
+
+The Apache License 2.0 text and a model notice are installed under `/usr/share/licenses/vosk/`; the model is installed under `/usr/share/devnode01/voice/`. FFmpeg is used only to decode browser-recorded audio into local PCM for Vosk. Its exact build configuration and corresponding license notices are supplied by the Arch package and must be included in the generated package inventory.
+
 ## Upstream locations
 
+- Vosk: https://alphacephei.com/vosk/
+- Vosk model catalogue: https://github.com/alphacep/vosk-space/blob/master/models.md
+- FFmpeg: https://ffmpeg.org/
 - Linux: https://www.kernel.org/
 - BusyBox: https://busybox.net/
 - musl: https://musl.libc.org/
