@@ -190,6 +190,7 @@ PYIMAGE
 mkdir -p "$A/etc/plymouth"
 printf "[Daemon]\nTheme=devnode01\nShowDelay=0\n" > "$A/etc/plymouth/plymouthd.conf"
 cp -a "$CALAMARES_DIR/branding/devnode01" "$A/etc/calamares/branding/"
+install -m 0644 "$BRANDING" "$A/etc/calamares/branding/devnode01/devnode01-logo.webp"
 
 cat > "$A/etc/skel/.xprofile" <<'XPROFILE'
 #!/bin/sh
