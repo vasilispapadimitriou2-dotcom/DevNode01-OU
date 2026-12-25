@@ -1,15 +1,26 @@
 ---
-componentName: DevNode01 OS
-welcomeStyle: plain
+componentName: devnode01
+welcomeStyleCalamares: false
 welcomeExpandingLogo: true
-windowExpanding: true
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
 strings:
-  productName: DevNode01 OS
-  shortProductName: DevNode01
-  version: 0.2.0-alpha.1
-  shortVersion: 0.2.0
-  versionedName: DevNode01 OS 0.2.0
-  shortVersionedName: DevNode01 0.2
-  bootloaderEntryName: DevNode01 OS
-  productUrl: https://papadimitriou.pro
-  supportUrl: https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues
+  productName: "DevNode01 OS"
+  shortProductName: "DevNode01"
+  version: "0.2.0-alpha.1"
+  shortVersion: "0.2.0"
+  versionedName: "DevNode01 OS 0.2.0-alpha.1"
+  shortVersionedName: "DevNode01 0.2"
+  bootloaderEntryName: "DevNode01 OS"
+  productUrl: "https://papadimitriou.pro"
+  supportUrl: "https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues"
+images:
+  productIcon: "devnode01-logo.webp"
+  productLogo: "devnode01-logo.webp"
+  productWelcome: "devnode01-logo.webp"
+style:
+  SidebarBackground: "#09232B"
+  SidebarText: "#DDF8FF"
+  SidebarTextCurrent: "#06212A"
+  SidebarBackgroundCurrent: "#63D9E8"
