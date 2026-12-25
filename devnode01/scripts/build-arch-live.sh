@@ -584,6 +584,10 @@ QEMU UEFI/OVMF: PASS
 Desktop: DEVNODE01_DESKTOP_READY
 Software Store: DEVNODE01_SOFTWARE_STORE_READY
 Athena: DEVNODE01_ATHENA_READY
+Voice input: Vosk offline English (US) speech-to-text; microphone test pending
+Voice model: $VOICE_MODEL
+Voice model SHA-256: $VOICE_MODEL_SHA
+Speech output: not included in this alpha
 Model SHA-256: $MODEL_SHA
 Physical HP t630 validation: pending
 INFO
