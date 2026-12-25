@@ -193,18 +193,6 @@ install -m 0644 "$PROJECT_DIR/docs/ATHENA-3D-VOICE-UX.md" "$A/usr/share/doc/devn
 install -m 0644 "$PROJECT_DIR/docs/SOFTWARE-CENTER.md" "$A/usr/share/doc/devnode01/SOFTWARE-STORE.md"
 echo "$MODEL_SHA  $MODEL" > "$A/usr/share/devnode01/models/model.sha256"
 
-cat > "$A/usr/lib/os-release" <<'OSREL'
-NAME="DevNode01 OS"
-PRETTY_NAME="DevNode01 OS - Arch Live"
-ID=devnode01
-ID_LIKE=arch
-ANSI_COLOR="0;36"
-HOME_URL="https://papadimitriou.pro"
-DOCUMENTATION_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU"
-SUPPORT_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues"
-VARIANT="PC Live"
-VARIANT_ID=pc-live
-OSREL
 printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > "$A/etc/locale.conf"
 printf 'DevNode01 OS - Arch Live\\n\\l\\n' > "$A/etc/issue"
 
@@ -380,6 +368,20 @@ ln -sfn /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.tar
 sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 sed -i 's/^#el_GR.UTF-8 UTF-8/el_GR.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
+# Set product identity only after pacman has installed the filesystem package.
+# /usr/lib/os-release is owned by filesystem; staging it in airootfs causes a pacman conflict.
+cat > /usr/lib/os-release <<'OSREL'
+NAME="DevNode01 OS"
+PRETTY_NAME="DevNode01 OS - Arch Live"
+ID=devnode01
+ID_LIKE=arch
+ANSI_COLOR="0;36"
+HOME_URL="https://papadimitriou.pro"
+DOCUMENTATION_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU"
+SUPPORT_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues"
+VARIANT="PC Live"
+VARIANT_ID=pc-live
+OSREL
 CUSTOMIZE
 chmod 0755 "$A/root/customize_airootfs.sh"
 
