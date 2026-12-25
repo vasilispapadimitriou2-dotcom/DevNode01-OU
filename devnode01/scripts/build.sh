@@ -148,10 +148,11 @@ fields={
 for pattern,value in fields.items():
     s,n=re.subn(pattern,value,s,count=1,flags=re.M)
     if n != 1: raise SystemExit("Unable to set profile field "+pattern)
-s,n=re.subn(r"^bootmodes=.*?(?=^arch=)",
+# Replace the bootmodes assignment regardless of where ArchISO declares arch.
+s,n=re.subn(r"^bootmodes\\s*=.*?(?=^[A-Za-z_][A-Za-z0-9_]*\\s*=|\\Z)",
             "bootmodes=('uefi-x64.systemd-boot.esp' 'uefi-x64.systemd-boot.eltorito')\\n",
             s,count=1,flags=re.M|re.S)
-if n != 1: raise SystemExit("Unable to replace the full ArchISO bootmodes block")
+if n != 1: raise SystemExit("Unable to find the ArchISO bootmodes assignment in profiledef.sh")
 p.write_text(s)
 PY
 
