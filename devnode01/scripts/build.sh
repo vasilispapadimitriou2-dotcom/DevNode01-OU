@@ -44,7 +44,7 @@ mapfile -t LIVE_PKGS < <(grep -Ev '^[[:space:]]*(#|$)' "$PKG_FILE" | sed 's/[[:s
 (("${#LIVE_PKGS[@]}")) || fail "Empty package manifest."
 INSTALL_PKGS=()
 for p in "${LIVE_PKGS[@]}"; do
-  case "$p" in archiso|mkinitcpio-archiso|alci-calamares|squashfs-tools|gparted) ;; *) INSTALL_PKGS+=("$p");; esac
+  case "$p" in archiso|mkinitcpio-archiso|alci-calamares|alci-calamares-config|squashfs-tools|gparted) ;; *) INSTALL_PKGS+=("$p");; esac
 done
 
 mkdir -p "$BUILD_ROOT" "$DIST"
