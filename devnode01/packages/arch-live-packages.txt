@@ -31,7 +31,7 @@ plymouth
 python-pillow
 zstd
 squashfs-tools
-calamares
+alci-calamares
 grub
 efibootmgr
 os-prober
