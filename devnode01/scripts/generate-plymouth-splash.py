@@ -4,8 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import math
 
-root = Path(__file__).resolve().parents[2]
-logo_path = root / "assets" / "devnode01-logo.webp"
+logo_path = Path("/usr/share/plymouth/themes/devnode01/devnode01-logo.webp")
 out = Path("/usr/share/plymouth/themes/devnode01/splash.png")
 out.parent.mkdir(parents=True, exist_ok=True)
 W, H = 1920, 1080
