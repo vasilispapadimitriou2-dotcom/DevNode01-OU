@@ -82,7 +82,6 @@ import sys
 with Image.open(sys.argv[1]) as im:
     ImageOps.fit(im.convert("RGBA"), (1920,1080)).save(sys.argv[2], "PNG", optimize=True)
 PYIMAGE
-sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
 sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
   printf "LANG=en_US.UTF-8\n" > /etc/locale.conf
   sed -i "s/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/" /etc/locale.gen
