@@ -57,7 +57,7 @@ git -C "$BUILD_ROOT/alci-iso" checkout --detach "$ALCI_COMMIT"
 [[ -s "$BUILD_ROOT/alci-iso/README.md" ]] || fail "ALCI checkout incomplete."
 
 log "Validate package names against enabled Arch repositories"
-sudo pacman -Sy
+sudo pacman -Syu --needed
 for p in "${LIVE_PKGS[@]}"; do pacman -Si "$p" >/dev/null 2>&1 || fail "Package '$p' is unavailable; fix the package manifest."; done
 
 log "Create clean installable Arch root using pacstrap"
