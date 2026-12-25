@@ -45,6 +45,8 @@ jobs:
         run: |
           grep -q "bootmodes=('uefi.systemd-boot')" devnode01/scripts/build-arch-live.sh
           grep -q "llama-cpp" devnode01/scripts/build-arch-live.sh
+          grep -q "^lxsession$" devnode01/scripts/build-arch-live.sh
+          ! grep -q "^lxpolkit$" devnode01/scripts/build-arch-live.sh
           grep -q "bubblewrap" devnode01/scripts/build-arch-live.sh
           grep -q "DEVNODE01_DESKTOP_READY" devnode01/scripts/build-arch-live.sh
           grep -q "DEVNODE01_SOFTWARE_STORE_READY" devnode01/scripts/build-arch-live.sh
