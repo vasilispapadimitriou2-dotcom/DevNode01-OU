@@ -340,10 +340,12 @@ cat > "$A/usr/lib/firefox/distribution/policies.json" <<'POLICY'
 {"policies":{"DisableTelemetry":true,"DisableFirefoxStudies":true,"DisablePocket":true,"DisableFirefoxAccounts":true,"PasswordManagerEnabled":false,"OfferToSaveLogins":false,"DisableAppUpdate":true}}
 POLICY
 cat > "$A/usr/lib/tmpfiles.d/devnode01.conf" <<'TMPFILES'
-d /run/devnode01 0750 devnode devnode -
-d /run/devnode01/apps 0750 devnode devnode -
-d /run/devnode01/firefox-profile 0700 devnode devnode -
-d /run/devnode01/software-center 0700 devnode devnode -
+# Numeric ownership is required here: tmpfiles runs during package installation,
+# before customize_airootfs.sh creates the devnode account (fixed UID/GID 1000).
+d /run/devnode01 0750 1000 1000 -
+d /run/devnode01/apps 0750 1000 1000 -
+d /run/devnode01/firefox-profile 0700 1000 1000 -
+d /run/devnode01/software-center 0700 1000 1000 -
 TMPFILES
 cat > "$A/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<'GETTY'
 [Service]
@@ -365,11 +367,15 @@ for group in wheel audio video render input storage optical; do
 done
 if ! id devnode >/dev/null 2>&1; then
   if getent passwd 1000 >/dev/null 2>&1; then
-    useradd --create-home --user-group --groups wheel,audio,video,render,input,storage,optical --shell /bin/bash devnode
-  else
-    useradd --create-home --uid 1000 --user-group --groups wheel,audio,video,render,input,storage,optical --shell /bin/bash devnode
+    echo "ERROR: UID 1000 is already occupied; cannot safely assign DevNode01 runtime ownership." >&2
+    exit 1
   fi
+  useradd --create-home --uid 1000 --user-group --groups wheel,audio,video,render,input,storage,optical --shell /bin/bash devnode
 else
+  if [[ "$(id -u devnode)" != "1000" ]]; then
+    echo "ERROR: Existing devnode account must use UID 1000 for runtime tmpfiles ownership." >&2
+    exit 1
+  fi
   usermod --append --groups wheel,audio,video,render,input,storage,optical devnode
 fi
 passwd --lock devnode >/dev/null 2>&1 || true
