@@ -116,6 +116,25 @@ log "Prepare ArchISO profile"
 sudo rm -rf "$PROFILE"
 mkdir -p "$PROFILE"
 cp -a /usr/share/archiso/configs/releng/. "$PROFILE/"
+# Enable Plymouth in the ArchISO initramfs and show the same logo as the desktop wallpaper.
+LIVE_MKINITCPIO="$PROFILE/airootfs/etc/mkinitcpio.conf"
+if [[ -s "$LIVE_MKINITCPIO" ]]; then
+  sed -i -E '/^HOOKS=/ {
+    s/(^|[[:space:]])plymouth([[:space:]]|$)/ /g
+    s/[[:space:]]filesystems([[:space:]]|$)/ plymouth filesystems/
+  }' "$LIVE_MKINITCPIO"
+fi
+shopt -s nullglob
+for entry in "$PROFILE"/efiboot/loader/entries/*.conf; do
+  sed -i -E '/^options[[:space:]]/ {
+    s/[[:space:]]+quiet([[:space:]]|$)/ /g
+    s/[[:space:]]+splash([[:space:]]|$)/ /g
+    s/[[:space:]]+/ /g
+    s/[[:space:]]*$//
+    s/$/ quiet splash/
+  }' "$entry"
+done
+shopt -u nullglob
 python3 - "$PROFILE/profiledef.sh" "$RELEASE" <<'PY'
 import pathlib,re,sys
 p=pathlib.Path(sys.argv[1]); s=p.read_text()
