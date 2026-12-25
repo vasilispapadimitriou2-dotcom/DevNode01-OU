@@ -494,7 +494,9 @@ tree = ET.parse(source)
 root = tree.getroot()
 keyboard = root.find("keyboard")
 if keyboard is None:
-    raise SystemExit("Openbox rc.xml has no keyboard section.")
+    # Some minimal Openbox configurations omit the optional keyboard node.
+    # Create it so the global Ctrl+Alt+T binding can be installed safely.
+    keyboard = ET.SubElement(root, "keyboard")
 for binding in list(keyboard.findall("keybind")):
     if binding.get("key", "").lower() == "c-a-t":
         keyboard.remove(binding)
