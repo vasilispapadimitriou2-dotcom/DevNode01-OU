@@ -82,7 +82,7 @@ import sys
 with Image.open(sys.argv[1]) as im:
     ImageOps.fit(im.convert("RGBA"), (1920,1080)).save(sys.argv[2], "PNG", optimize=True)
 PYIMAGE
-sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
+sudo arch-chroot "$TARGET_ROOT" /bin/bash -e <<'TARGET_SETUP'
   printf "LANG=en_US.UTF-8\n" > /etc/locale.conf
   sed -i "s/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/" /etc/locale.gen
   locale-gen
@@ -115,10 +115,8 @@ EOF
     sed -i -E '/^HOOKS=/ { s/(^|[[:space:]])plymouth([[:space:]]|$)/ /g; s/[[:space:]]filesystems([[:space:]]|$)/ plymouth filesystems/; }' /etc/mkinitcpio.conf
     mkinitcpio -P
   fi
-  if grep -q "^HOOKS=" /etc/mkinitcpio.conf; then mkinitcpio -P; fi
   passwd -l root >/dev/null 2>&1 || true
-'
-sudo test -s "$TARGET_ROOT/boot/vmlinuz-linux" || fail "Target root is missing the Linux kernel."
+TARGET_SETUPsudo test -s "$TARGET_ROOT/boot/vmlinuz-linux" || fail "Target root is missing the Linux kernel."
 sudo test -s "$TARGET_ROOT/boot/initramfs-linux.img" || fail "Target root is missing its generated initramfs."
 sudo test -x "$TARGET_ROOT/usr/bin/icewm" || fail "Target root is missing IceWM."
 sudo test -x "$TARGET_ROOT/usr/bin/lightdm" || fail "Target root is missing LightDM."
