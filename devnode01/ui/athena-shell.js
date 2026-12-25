@@ -173,6 +173,163 @@
   }
   $("chatForm").addEventListener("submit", sendText);
 
+  var voiceRecorder = null;
+  var voiceStream = null;
+  var voiceChunks = [];
+  var voiceTimeout = null;
+  var voicePending = false;
+  var voiceButton = $("voiceButton");
+  var voiceFeedback = $("voiceFeedback");
+
+  function setVoiceFeedback(message, state) {
+    voiceFeedback.textContent = message;
+    voiceFeedback.classList.toggle("active", state === "active");
+    voiceFeedback.classList.toggle("error", state === "error");
+  }
+
+  function runVoiceCommand(spokenText) {
+    var command = spokenText.toLowerCase()
+      .replace(/[^a-z0-9 ]/g, " ")
+      .replace(/\\s+/g, " ")
+      .trim()
+      .replace(/^(hey )?athena\\s*/, "");
+
+    var route = null;
+    var label = "";
+    if (/^(go to )?(home|overview|dashboard)$/.test(command)) {
+      route = "overview"; label = "Opening the DevNode01 dashboard.";
+    } else if (/^(open|go to|switch to) (athena|athena assistant|assistant|chat)$/.test(command)) {
+      route = "athena"; label = "Opening Athena.";
+    } else if (/^(open|go to|show) (system|system center|system status|hardware status)$/.test(command)) {
+      route = "system"; label = "Opening System Center.";
+    } else if (/^(open|go to|show) (applications|application deck|app deck)$/.test(command)) {
+      route = "apps"; label = "Opening Applications.";
+    } else if (/^(open|go to|show) (software center|software store)$/.test(command)) {
+      route = "software"; label = "Opening Software Center.";
+    } else if (/^(refresh|refresh the) (system|system status|system information)$/.test(command)) {
+      refreshSystem(); label = "Refreshing system status.";
+    } else if (/^(open|go to) (cloud )?workspaces$/.test(command)) {
+      label = "Opening DevNode01 Cloud Workspaces.";
+      addBubble("user", "🎙 " + spokenText, false);
+      addBubble("assistant", label, false);
+      window.location.assign("https://workspaces.devnode01.eu");
+      return true;
+    } else {
+      return false;
+    }
+
+    showScreen(route);
+    addBubble("user", "🎙 " + spokenText, false);
+    addBubble("assistant", label, false);
+    toast(label);
+    return true;
+  }
+
+  voiceButton.addEventListener("click", async function () {
+    if (voiceRecorder && voiceRecorder.state === "recording") {
+      voiceRecorder.stop();
+      return;
+    }
+    if (voicePending) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceFeedback("This browser does not support microphone recording.", "error");
+      return;
+    }
+
+    voiceButton.disabled = true;
+    setVoiceFeedback("REQUESTING MICROPHONE PERMISSION…");
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({
+        audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}
+      });
+      voiceChunks = [];
+      var options = {};
+      if (typeof MediaRecorder.isTypeSupported === "function") {
+        if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+          options.mimeType = "audio/webm;codecs=opus";
+        } else if (MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) {
+          options.mimeType = "audio/ogg;codecs=opus";
+        }
+      }
+      var recorder = new MediaRecorder(voiceStream, options);
+      voiceRecorder = recorder;
+      recorder.addEventListener("dataavailable", function (event) {
+        if (event.data && event.data.size) voiceChunks.push(event.data);
+      });
+      recorder.addEventListener("error", function () {
+        setVoiceFeedback("Microphone recording failed. Check the microphone and try again.", "error");
+        try { recorder.stop(); } catch (_) {}
+      });
+      recorder.addEventListener("stop", async function () {
+        if (voiceTimeout) window.clearTimeout(voiceTimeout);
+        voiceTimeout = null;
+        if (voiceStream) voiceStream.getTracks().forEach(function (track) { track.stop(); });
+        voiceStream = null;
+        voiceRecorder = null;
+        voiceButton.classList.remove("is-recording");
+        voiceButton.textContent = "🎙";
+        voiceButton.title = "Start English voice input";
+        voiceButton.setAttribute("aria-label", "Start English voice input");
+
+        var blob = new Blob(voiceChunks, {type: recorder.mimeType || "audio/webm"});
+        voiceChunks = [];
+        if (!blob.size) {
+          setVoiceFeedback("No audio was captured. Try again.", "error");
+          voiceButton.disabled = false;
+          return;
+        }
+
+        voicePending = true;
+        voiceButton.disabled = true;
+        setVoiceFeedback("TRANSCRIBING ENGLISH SPEECH LOCALLY…", "active");
+        try {
+          var response = await fetch("/api/voice/transcribe", {
+            method: "POST",
+            headers: {
+              "Content-Type": blob.type || "audio/webm",
+              "X-DevNode-Token": softwareToken
+            },
+            body: blob
+          });
+          var result = await response.json().catch(function () { return {error: "Invalid voice service response."}; });
+          if (!response.ok) throw new Error(result.error || ("Voice transcription failed (HTTP " + response.status + ")."));
+          if (runVoiceCommand(result.text)) {
+            setVoiceFeedback("OFFLINE ENGLISH VOICE COMMAND · " + result.text.toUpperCase(), "active");
+          } else {
+            $("chatInput").value = result.text;
+            await sendText({preventDefault: function () {}});
+            setVoiceFeedback("ATHENA RECEIVED · " + result.text.toUpperCase(), "active");
+          }
+        } catch (error) {
+          setVoiceFeedback(error.message || "Offline voice recognition failed.", "error");
+          toast(error.message || "Offline voice recognition failed.");
+        } finally {
+          voicePending = false;
+          voiceButton.disabled = false;
+        }
+      });
+
+      recorder.start(250);
+      voiceButton.disabled = false;
+      voiceButton.classList.add("is-recording");
+      voiceButton.textContent = "■";
+      voiceButton.title = "Stop recording";
+      voiceButton.setAttribute("aria-label", "Stop English voice recording");
+      setVoiceFeedback("LISTENING IN ENGLISH · SPEAK NOW, THEN PRESS STOP", "active");
+      voiceTimeout = window.setTimeout(function () {
+        if (voiceRecorder && voiceRecorder.state === "recording") voiceRecorder.stop();
+      }, 20000);
+    } catch (error) {
+      if (voiceStream) voiceStream.getTracks().forEach(function (track) { track.stop(); });
+      voiceStream = null;
+      voiceRecorder = null;
+      voiceButton.disabled = false;
+      setVoiceFeedback(error.name === "NotAllowedError"
+        ? "Microphone permission was denied. Allow microphone access for the local DevNode01 page."
+        : (error.message || "Could not start the microphone."), "error");
+    }
+  });
+
   function formatSize(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "—";
     var units=["B","KB","MB","GB","TB"],index=0,size=bytes;
