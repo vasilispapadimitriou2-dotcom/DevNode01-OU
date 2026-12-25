@@ -1,0 +1,15 @@
+---
+componentName: DevNode01 OS
+welcomeStyle: plain
+welcomeExpandingLogo: true
+windowExpanding: true
+strings:
+  productName: DevNode01 OS
+  shortProductName: DevNode01
+  version: 0.2.0-alpha.1
+  shortVersion: 0.2.0
+  versionedName: DevNode01 OS 0.2.0
+  shortVersionedName: DevNode01 0.2
+  bootloaderEntryName: DevNode01 OS
+  productUrl: https://papadimitriou.pro
+  supportUrl: https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues
