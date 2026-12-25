@@ -3,6 +3,7 @@
 **Project:** DevNode01 Mobile OS  
 **Maintainer / original project:** DevNode01 OÜ  
 **Status:** M1 host-build scaffold committed; execution pending  
+**First modern device target:** PINE64 PinePhone (Allwinner A64 / ARM64)  
 **First legacy device target:** Nokia N9 (RM-696, codename Lankku)
 
 DevNode01 Mobile is a separate mobile operating-system workstream alongside DevNode01 PC Live. It will share project identity, release discipline, security principles and selected user-space components, but it will not assume that the PC kernel, image layout, boot chain or desktop UI can be reused on phones.
@@ -14,6 +15,8 @@ DevNode01 Mobile is a separate mobile operating-system workstream alongside DevN
 Use **Nura** (formerly postmarketOS) as the primary upstream reference for device-port structure, mobile user interfaces, packaging and mainline-kernel practices. Prefer already-supported devices and upstream work over creating a fork of the complete platform.
 
 Nura is not a universal phone image. Its release page lists device-specific images and explicitly distinguishes community, stable, edge and testing devices. A device must be selected from the current device catalogue before any image is installed.
+
+The first modern target is the original PINE64 PinePhone, not the PinePhone Pro. Its host build and QEMU test scaffold is documented in [mobile/pinephone/README.md](pinephone/README.md). It uses Nura/pmbootstrap with Phosh and remains a Testing-category target upstream; no image is claimed built until the host script completes.
 
 ### Track B — Nokia N9 legacy port
 
@@ -42,7 +45,7 @@ The Maemo Leste Nokia N9 device page records codename Lankku, SoC OMAP3630 and 1
 
 ## Current status
 
-No DevNode01 Mobile image has been built or flashed. This repository currently contains the research baseline and bring-up plan only. The first implementation milestone is a host-side build and boot artefact, not a phone flash.
+No DevNode01 Mobile image has yet been built or flashed. The PinePhone build and QEMU scripts are now staged, but they have not been executed on the Arch PC. The Nokia N9 remains at host-build scaffold stage. The first implementation milestone is a host-side build and emulator test, not a phone flash.
 
 ## References
 
