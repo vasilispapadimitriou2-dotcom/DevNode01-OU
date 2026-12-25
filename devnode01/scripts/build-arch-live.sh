@@ -73,6 +73,10 @@ mkdir -p "$PROFILE"
 cp -a /usr/share/archiso/configs/releng/. "$PROFILE/"
 cat > "$PROFILE/packages.x86_64" <<'PKGS'
 base
+mkinitcpio
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+syslinux
 linux
 linux-firmware
 amd-ucode
