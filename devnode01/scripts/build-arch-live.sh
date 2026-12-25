@@ -51,13 +51,18 @@ log "Run Go tests and compile Athena components"
 (
   cd "$PROJECT_DIR/athena"
   go test ./...
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$SRC/athena" .
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 go build -trimpath -ldflags="-s -w" -o "$SRC/athena" .
 )
 (
   cd "$PROJECT_DIR/athena-live"
   go test ./...
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$SRC/athena-live" .
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 go build -trimpath -ldflags="-s -w" -o "$SRC/athena-live" .
 )
+log "Verify the Athena bridge executable on the build host"
+[[ -s "$SRC/athena-live" && -x "$SRC/athena-live" ]] || fail "Athena bridge binary is missing or not executable after Go build."
+bridge_version="$("$SRC/athena-live" --version)" || fail "The freshly built Athena bridge cannot execute on the build host."
+[[ "$bridge_version" == "Athena Local Bridge 0.1.0-alpha.3" ]] || fail "Unexpected Athena bridge version: $bridge_version"
+printf '%s\n' "$bridge_version"
 python3 -m py_compile "$PROJECT_DIR/software-center/server.py"
 
 log "Download and verify the offline Llama 3.2 model"
@@ -238,6 +243,10 @@ mkdir -p "$A/usr/bin" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models
 log "Stage Athena, local model, Software Store and DevNode01 UI"
 install -m 0755 "$SRC/athena" "$A/usr/bin/athena"
 install -m 0755 "$SRC/athena-live" "$A/usr/bin/athena-live"
+[[ -x "$A/usr/bin/athena-live" ]] || fail "Staged /usr/bin/athena-live is missing or not executable."
+staged_bridge_version="$("$A/usr/bin/athena-live" --version)" || fail "Staged Athena bridge cannot execute; refusing to build an ISO with a broken AI service."
+[[ "$staged_bridge_version" == "$bridge_version" ]] || fail "Staged Athena bridge does not match the freshly built executable."
+log "Verified staged Athena bridge: $staged_bridge_version"
 install -m 0644 "$SRC/$MODEL" "$A/usr/share/devnode01/models/$MODEL"
 install -m 0644 "$SRC/llama-license.txt" "$A/usr/share/licenses/llama3.2/LICENSE"
 cp -a "$VOICE_MODEL_DIR" "$A/usr/share/devnode01/voice/"
@@ -291,14 +300,19 @@ cat > "$A/etc/systemd/system/athena-live.service" <<'UNIT'
 Description=DevNode01 Athena Local Bridge
 Requires=athena-llama.service
 After=athena-llama.service network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
 [Service]
 Type=simple
 User=devnode
 Group=devnode
 Environment=HOME=/home/devnode
+# Fail early with a clear journal entry instead of an opaque 203/EXEC restart loop.
+ExecStartPre=/usr/bin/test -x /usr/bin/athena-live
+ExecStartPre=/usr/bin/athena-live --version
 ExecStart=/usr/bin/athena-live
 Restart=on-failure
-RestartSec=3
+RestartSec=10
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
