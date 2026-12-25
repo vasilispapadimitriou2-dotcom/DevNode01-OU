@@ -43,7 +43,7 @@ e2fsprogs
 ntfs-3g
 gparted
 polkit
-lxpolkit
+polkit-gnome
 network-manager-applet
 pipewire
 pipewire-alsa
