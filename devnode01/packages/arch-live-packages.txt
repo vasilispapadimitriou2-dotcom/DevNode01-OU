@@ -27,6 +27,8 @@ xdg-utils
 desktop-file-utils
 fuse2
 fuse3
+plymouth
+python-pillow
 zstd
 squashfs-tools
 calamares
