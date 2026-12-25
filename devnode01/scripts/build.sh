@@ -9,16 +9,16 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$PROJECT_DIR/.." && pwd)"
 RELEASE="0.2.0-alpha.1"
-BUILD_ROOT="\${BUILD_ROOT:-$REPO_ROOT/.build-devnode01}"
+BUILD_ROOT="${BUILD_ROOT:-$REPO_ROOT/.build-devnode01}"
 PROFILE="$BUILD_ROOT/profile"
 WORK="$BUILD_ROOT/work"
 TARGET_ROOT="$BUILD_ROOT/target-root"
-DIST="\${DIST_DIR:-$PROJECT_DIR/dist}"
+DIST="${DIST_DIR:-$PROJECT_DIR/dist}"
 PKG_FILE="$PROJECT_DIR/packages/arch-live-packages.txt"
 CALAMARES_DIR="$PROJECT_DIR/calamares"
 BRANDING="$REPO_ROOT/assets/devnode01-logo.webp"
 UPSTREAM_URL="https://github.com/arch-linux-calamares-installer/alci-iso"
-UPSTREAM_REF="\${ALCI_REF:-master}"
+UPSTREAM_REF="${ALCI_REF:-master}"
 
 fail(){ echo "ERROR: $*" >&2; exit 1; }
 log(){ printf '\n[DevNode01] %s\n' "$*"; }
@@ -36,13 +36,13 @@ python3 -c "from PIL import Image" >/dev/null 2>&1 || fail "Install python-pillo
 
 HOST_PKGS=(archiso arch-install-scripts squashfs-tools)
 missing=()
-for p in "\${HOST_PKGS[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
-if (("\${#missing[@]}")); then sudo pacman -Syu --needed "\${missing[@]}"; fi
+for p in "${HOST_PKGS[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
+if (("${#missing[@]}")); then sudo pacman -Syu --needed "${missing[@]}"; fi
 
 mapfile -t LIVE_PKGS < <(grep -Ev '^[[:space:]]*(#|$)' "$PKG_FILE" | sed 's/[[:space:]]*$//')
-(("\${#LIVE_PKGS[@]}")) || fail "Empty package manifest."
+(("${#LIVE_PKGS[@]}")) || fail "Empty package manifest."
 INSTALL_PKGS=()
-for p in "\${LIVE_PKGS[@]}"; do
+for p in "${LIVE_PKGS[@]}"; do
   case "$p" in archiso|mkinitcpio-archiso|calamares|squashfs-tools|gparted) ;; *) INSTALL_PKGS+=("$p");; esac
 done
 
@@ -58,12 +58,12 @@ git -C "$BUILD_ROOT/alci-iso" checkout --detach "$ALCI_COMMIT"
 
 log "Validate package names against enabled Arch repositories"
 sudo pacman -Sy
-for p in "\${LIVE_PKGS[@]}"; do pacman -Si "$p" >/dev/null 2>&1 || fail "Package '$p' is unavailable; fix the package manifest."; done
+for p in "${LIVE_PKGS[@]}"; do pacman -Si "$p" >/dev/null 2>&1 || fail "Package '$p' is unavailable; fix the package manifest."; done
 
 log "Create clean installable Arch root using pacstrap"
 sudo rm -rf "$TARGET_ROOT"
 sudo mkdir -p "$TARGET_ROOT"
-sudo pacstrap -K -c "$TARGET_ROOT" "\${INSTALL_PKGS[@]}"
+sudo pacstrap -K -c "$TARGET_ROOT" "${INSTALL_PKGS[@]}"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/backgrounds/devnode01/devnode01-wallpaper.webp"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
 sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
@@ -88,6 +88,17 @@ sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
   install -d /etc/skel/Desktop /etc/plymouth /usr/share/plymouth/themes/devnode01
   printf "#!/bin/sh\nfeh --bg-fill /usr/share/backgrounds/devnode01/devnode01-wallpaper.webp 2>/dev/null || true\n" > /etc/skel/.xprofile
   chmod 0644 /etc/skel/.xprofile
+  cat > /etc/skel/Desktop/DevNode01-Workspaces.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=DevNode01 Cloud Workspaces
+Comment=Open DevNode01 Cloud Workspaces
+Exec=xdg-open https://workspaces.devnode01.eu
+Icon=web-browser
+Terminal=false
+Categories=Network;RemoteAccess;
+EOF
+  chmod 0755 /etc/skel/Desktop/DevNode01-Workspaces.desktop
   cat > /etc/plymouth/plymouthd.conf <<EOF
 [Daemon]
 Theme=devnode01
@@ -122,7 +133,7 @@ for pattern,value in fields.items():
     if n != 1: raise SystemExit("Unable to set profile field "+pattern)
 p.write_text(s)
 PY
-printf '%s\n' "\${LIVE_PKGS[@]}" > "$PROFILE/packages.x86_64"
+printf '%s\n' "${LIVE_PKGS[@]}" > "$PROFILE/packages.x86_64"
 
 A="$PROFILE/airootfs"
 mkdir -p "$A/etc/calamares/modules" "$A/etc/calamares/branding" "$A/opt/devnode01" \
