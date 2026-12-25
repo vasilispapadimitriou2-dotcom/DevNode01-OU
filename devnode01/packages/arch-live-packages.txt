@@ -14,10 +14,8 @@ bluez-utils
 xorg-server
 xorg-xinit
 icewm
-icewm-themes
 lightdm
 lightdm-gtk-greeter
-lightdm-slick-greeter
 mesa
 xf86-video-amdgpu
 xf86-video-intel
@@ -36,7 +34,7 @@ grub
 efibootmgr
 os-prober
 parted
- dosfstools
+dosfstools
 btrfs-progs
 e2fsprogs
 ntfs-3g
