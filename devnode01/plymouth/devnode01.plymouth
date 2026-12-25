@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DevNode01 OS
+Description=DevNode01 branded boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/devnode01
+ScriptFile=/usr/share/plymouth/themes/devnode01/devnode01.script
