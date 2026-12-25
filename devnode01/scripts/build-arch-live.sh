@@ -71,6 +71,14 @@ log "Create ArchISO profile from the official releng profile"
 rm -rf "$PROFILE"
 mkdir -p "$PROFILE"
 cp -a /usr/share/archiso/configs/releng/. "$PROFILE/"
+
+# Replace upstream ArchISO boot-menu titles with the DevNode01 product identity.
+shopt -s nullglob
+for entry in "$PROFILE"/efiboot/loader/entries/*.conf; do
+  sed -i -E 's/^title[[:space:]]+.*/title DevNode01 OS (UEFI)/' "$entry"
+done
+shopt -u nullglob
+
 cat > "$PROFILE/packages.x86_64" <<'PKGS'
 base
 mkinitcpio
