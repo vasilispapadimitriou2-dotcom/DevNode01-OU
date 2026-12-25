@@ -163,7 +163,16 @@ bootmodes=('uefi.systemd-boot')
 PROFILEDEF
 shopt -s nullglob
 for entry in "$PROFILE"/efiboot/loader/entries/*.conf; do
-  sed -i '/^options[[:space:]]/ s/$/ console=ttyS0,115200n8 loglevel=4/' "$entry"
+  # Temporary diagnostic boot: send kernel/systemd/udev messages to the physical display.
+  # Do not make the serial port the primary console on a desktop machine.
+  sed -i -E '/^options[[:space:]]/ {
+    s/[[:space:]]+quiet([[:space:]]|$)/ /g
+    s/[[:space:]]+splash([[:space:]]|$)/ /g
+    s/[[:space:]]+console=ttyS0([^[:space:]]*)//g
+    s/[[:space:]]+/ /g
+    s/[[:space:]]*$//
+    s/$/ console=tty0 loglevel=7 systemd.show_status=1 systemd.log_level=debug systemd.log_target=console rd.udev.log_level=debug/
+  }' "$entry"
 done
 shopt -u nullglob
 
@@ -274,7 +283,14 @@ UNIT
 
 cat > "$A/etc/skel/.bash_profile" <<'PROFILE'
 if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]; then
-  exec dbus-run-session startx -- -nolisten tcp -noreset
+  mkdir -p /run/devnode01
+  printf '\\n[DevNode01] Starting graphical session; live Xorg/startx output follows.\\n'
+  dbus-run-session startx -- -nolisten tcp -noreset 2>&1 | tee /run/devnode01/startx.log
+  startx_status=${PIPESTATUS[0]}
+  printf '\\n[DevNode01] Graphical session exited with status %s.\\n' "$startx_status"
+  printf '[DevNode01] Last 100 diagnostic lines from /run/devnode01/startx.log:\\n'
+  tail -n 100 /run/devnode01/startx.log
+  printf '\\n[DevNode01] The shell remains available for diagnosis.\\n'
 fi
 PROFILE
 cat > "$A/etc/skel/.xinitrc" <<'XINIT'
