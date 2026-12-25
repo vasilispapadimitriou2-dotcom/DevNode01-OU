@@ -158,11 +158,14 @@ fields={
  r'^iso_application=.*$':'iso_application="DevNode01 OS - Arch Live Installer"',
  r'^iso_version=.*$':f'iso_version="{sys.argv[2]}"',
  r'^install_dir=.*$':'install_dir="devnode01"',
- r'^bootmodes=.*$':"bootmodes=('uefi-x64.systemd-boot.esp' 'uefi-x64.systemd-boot.eltorito')",
 }
 for pattern,value in fields.items():
     s,n=re.subn(pattern,value,s,count=1,flags=re.M)
     if n != 1: raise SystemExit("Unable to set profile field "+pattern)
+s,n=re.subn(r"^bootmodes=.*?(?=^arch=)",
+            "bootmodes=('uefi-x64.systemd-boot.esp' 'uefi-x64.systemd-boot.eltorito')\\n",
+            s,count=1,flags=re.M|re.S)
+if n != 1: raise SystemExit("Unable to replace the full ArchISO bootmodes block")
 p.write_text(s)
 PY
 printf '%s\n' "${LIVE_PKGS[@]}" > "$PROFILE/packages.x86_64"
