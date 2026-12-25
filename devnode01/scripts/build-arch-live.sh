@@ -23,7 +23,7 @@ need(){ command -v "$1" >/dev/null 2>&1 || fail "Missing command: $1"; }
 
 [[ "$(uname -m)" == x86_64 ]] || fail "Build host must be Arch Linux x86_64."
 command -v sudo >/dev/null 2>&1 || fail "Install sudo first (as root: pacman -S sudo), then rerun this script."
-for p in athena/main.go athena-live/main.go software-center/server.py ui/athena-shell.html ui/athena-shell.css ui/athena-shell.js; do
+for p in athena/athena.go athena/go.mod athena-live/main.go athena-live/go.mod software-center/server.py ui/athena-shell.html ui/athena-shell.css ui/athena-shell.js; do
   [[ -s "$PROJECT_DIR/$p" ]] || fail "Missing DevNode01 source: $p"
 done
 
