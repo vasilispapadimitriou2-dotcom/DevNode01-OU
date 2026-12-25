@@ -93,7 +93,7 @@ sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
   install -d /etc/lightdm/lightdm.conf.d
   printf "[Seat:*]\ngreeter-session=lightdm-gtk-greeter\nuser-session=icewm\n" > /etc/lightdm/lightdm.conf.d/50-devnode01.conf
   install -d /etc/skel/Desktop /etc/plymouth /usr/share/plymouth/themes/devnode01
-  printf "#!/bin/sh\nfeh --bg-fill /usr/share/backgrounds/devnode01/devnode01-wallpaper.webp 2>/dev/null || true\n" > /etc/skel/.xprofile
+  printf "#!/bin/sh\nfeh --bg-fill /usr/share/backgrounds/devnode01/devnode01-wallpaper.webp 2>/dev/null || true\n/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &\n" > /etc/skel/.xprofile
   chmod 0644 /etc/skel/.xprofile
   cat > /etc/skel/Desktop/DevNode01-Workspaces.desktop <<'EOF'
 [Desktop Entry]
@@ -201,6 +201,7 @@ install -m 0644 "$BRANDING" "$A/etc/calamares/branding/devnode01/devnode01-logo.
 cat > "$A/etc/skel/.xprofile" <<'XPROFILE'
 #!/bin/sh
 feh --bg-fill /usr/share/backgrounds/devnode01/devnode01-wallpaper.webp 2>/dev/null || true
+/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
 XPROFILE
 cat > "$A/etc/skel/Desktop/DevNode01-Workspaces.desktop" <<'DESKTOP'
 [Desktop Entry]
