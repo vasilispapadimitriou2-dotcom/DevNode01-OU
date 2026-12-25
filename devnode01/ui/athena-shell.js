@@ -190,9 +190,9 @@
   function runVoiceCommand(spokenText) {
     var command = spokenText.toLowerCase()
       .replace(/[^a-z0-9 ]/g, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .trim()
-      .replace(/^(hey )?athena\\s*/, "");
+      .replace(/^(hey )?athena\s*/, "");
 
     var route = null;
     var label = "";
