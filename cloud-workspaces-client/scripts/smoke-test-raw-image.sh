@@ -187,7 +187,7 @@ while not os.path.isfile(ppm_path) or os.path.getsize(ppm_path) <= 1024:
     if time.monotonic() >= deadline:
         raise SystemExit("QEMU monitor acknowledged screendump but did not create the PPM desktop screenshot.")
     time.sleep(0.2)
-PYSCREENPYSCREEN
+PYSCREEN
 then
   echo "QEMU screenshot capture failed; serial and emulator diagnostics follow:" >&2
   cat "${LOG_PATH}" >&2 || true
