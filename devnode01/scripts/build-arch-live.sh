@@ -1,1 +1,506 @@
 #!/usr/bin/env bash
+set -Eeuo pipefail
+
+# DevNode01 OS - Arch-native UEFI Live builder.
+# Includes the existing offline Athena, DevNode01 WebGL shell and isolated Software Store.
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd -- "$PROJECT_DIR/.." && pwd)"
+RELEASE="0.1.0-alpha.1-arch"
+BUILD_ROOT="${BUILD_ROOT:-$REPO_ROOT/.build-arch-live}"
+PROFILE="$BUILD_ROOT/profile"
+WORK="$BUILD_ROOT/work"
+DIST="${DIST_DIR:-$PROJECT_DIR/dist-arch}"
+SRC="$BUILD_ROOT/sources"
+MODEL="Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+MODEL_SHA="6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
+MODEL_URL="https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/$MODEL"
+
+fail(){ echo "ERROR: $*" >&2; exit 1; }
+log(){ printf '\n[DevNode01 Arch] %s\n' "$*"; }
+need(){ command -v "$1" >/dev/null 2>&1 || fail "Missing command: $1"; }
+
+[[ "$(uname -m)" == x86_64 ]] || fail "Build host must be Arch Linux x86_64."
+for p in athena/main.go athena-live/main.go software-center/server.py ui/athena-shell.html ui/athena-shell.css ui/athena-shell.js; do
+  [[ -s "$PROJECT_DIR/$p" ]] || fail "Missing DevNode01 source: $p"
+done
+
+HOST_PACKAGES=(archiso git go qemu-system-x86 edk2-ovmf python-pillow)
+missing=()
+for p in "${HOST_PACKAGES[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
+if (( ${#missing[@]} )); then
+  read -r -p "Install/update host packages with pacman: ${missing[*]} ? [y/N] " answer
+  [[ "$answer" =~ ^[Yy]$ ]] || fail "Install the required host packages and rerun."
+  sudo pacman -Syu --needed "${missing[@]}"
+fi
+for p in git go curl sha256sum mkarchiso qemu-system-x86_64 python3; do need "$p"; done
+python3 - <<'PY' || fail "Install python-pillow for QEMU screenshot validation."
+from PIL import Image, ImageChops
+PY
+[[ -d /usr/share/archiso/configs/releng ]] || fail "ArchISO releng profile not found. Install archiso."
+
+mkdir -p "$BUILD_ROOT" "$SRC" "$DIST"
+log "Run Go tests and compile Athena components"
+(
+  cd "$PROJECT_DIR/athena"
+  go test ./...
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$SRC/athena" .
+)
+(
+  cd "$PROJECT_DIR/athena-live"
+  go test ./...
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$SRC/athena-live" .
+)
+python3 -m py_compile "$PROJECT_DIR/software-center/server.py"
+
+log "Download and verify the offline Llama 3.2 model"
+if [[ ! -s "$SRC/$MODEL" ]]; then
+  curl --fail --location --retry 3 --output "$SRC/$MODEL.part" "$MODEL_URL"
+  mv "$SRC/$MODEL.part" "$SRC/$MODEL"
+fi
+echo "$MODEL_SHA  $SRC/$MODEL" | sha256sum --check -
+if [[ ! -s "$SRC/llama-license.txt" ]]; then
+  curl --fail --location --retry 3 --output "$SRC/llama-license.txt" \
+    https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/LICENSE
+fi
+[[ -s "$SRC/llama-license.txt" ]] || fail "Llama 3.2 license was not downloaded."
+
+log "Create ArchISO profile from the official releng profile"
+rm -rf "$PROFILE"
+mkdir -p "$PROFILE"
+cp -a /usr/share/archiso/configs/releng/. "$PROFILE/"
+cat > "$PROFILE/packages.x86_64" <<'PKGS'
+base
+linux
+linux-firmware
+amd-ucode
+intel-ucode
+archlinux-keyring
+bash
+sudo
+networkmanager
+network-manager-applet
+wpa_supplicant
+bluez
+bluez-utils
+xorg-server
+xorg-xinit
+xorg-xrandr
+xorg-xsetroot
+xf86-video-amdgpu
+xf86-video-fbdev
+xf86-input-libinput
+mesa
+vulkan-radeon
+vulkan-intel
+vulkan-icd-loader
+vulkan-tools
+libva-mesa-driver
+mesa-utils
+firefox
+openbox
+tint2
+rofi
+xterm
+lxpolkit
+polkit
+dbus
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+alsa-utils
+pavucontrol
+thunar
+xdg-utils
+xdg-user-dirs
+python
+python-pillow
+git
+curl
+wget
+ca-certificates
+which
+procps-ng
+pciutils
+usbutils
+util-linux
+kmod
+btrfs-progs
+dosfstools
+mtools
+parted
+bubblewrap
+cmake
+meson
+ninja
+pkgconf
+gcc
+make
+go
+rust
+cargo
+llama-cpp
+ttf-dejavu
+ttf-liberation
+noto-fonts
+noto-fonts-emoji
+PKGS
+
+cat >> "$PROFILE/profiledef.sh" <<PROFILEDEF
+
+# DevNode01 product overrides: UEFI-only, Arch-native.
+iso_name="devnode01"
+iso_label="DEVNODE01_$(date +%Y%m)"
+iso_publisher="DevNode01 OÜ"
+iso_application="DevNode01 OS - Arch Live"
+iso_version="$RELEASE"
+install_dir="devnode01"
+arch="x86_64"
+bootmodes=('uefi.systemd-boot')
+PROFILEDEF
+shopt -s nullglob
+for entry in "$PROFILE"/efiboot/loader/entries/*.conf; do
+  sed -i '/^options[[:space:]]/ s/$/ console=ttyS0,115200n8 loglevel=4/' "$entry"
+done
+shopt -u nullglob
+
+A="$PROFILE/airootfs"
+mkdir -p "$A/usr/bin" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models" \
+  "$A/usr/share/licenses/devnode01" "$A/usr/share/licenses/llama3.2" "$A/usr/share/doc/devnode01" \
+  "$A/usr/local/lib/devnode01/software-center" "$A/usr/local/bin" "$A/etc/devnode01" \
+  "$A/etc/skel" "$A/etc/systemd/system/multi-user.target.wants" \
+  "$A/etc/systemd/system/getty@tty1.service.d" "$A/usr/lib/tmpfiles.d" \
+  "$A/etc/systemd/journald.conf.d"
+
+log "Stage Athena, local model, Software Store and DevNode01 UI"
+install -m 0755 "$SRC/athena" "$A/usr/bin/athena"
+install -m 0755 "$SRC/athena-live" "$A/usr/bin/athena-live"
+install -m 0644 "$SRC/$MODEL" "$A/usr/share/devnode01/models/$MODEL"
+install -m 0644 "$SRC/llama-license.txt" "$A/usr/share/licenses/llama3.2/LICENSE"
+install -m 0644 "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$A/usr/share/licenses/devnode01/THIRD_PARTY_NOTICES.md"
+install -m 0644 "$PROJECT_DIR/PUBLIC-NOTICE.md" "$A/usr/share/licenses/devnode01/PUBLIC-NOTICE.md"
+install -m 0644 "$PROJECT_DIR/ui/athena-shell.html" "$A/usr/share/devnode01/ui/athena-shell.html"
+sed -i 's/x86_64 · Legacy BIOS · UEFI/x86_64 · UEFI LIVE/g' "$A/usr/share/devnode01/ui/athena-shell.html"
+install -m 0644 "$PROJECT_DIR/ui/athena-shell.css" "$A/usr/share/devnode01/ui/athena-shell.css"
+install -m 0644 "$PROJECT_DIR/ui/athena-shell.js" "$A/usr/share/devnode01/ui/athena-shell.js"
+install -m 0644 "$PROJECT_DIR/ui/design-system.md" "$A/usr/share/doc/devnode01/design-system.md"
+install -m 0644 "$PROJECT_DIR/config/apps.catalog" "$A/etc/devnode01/apps.catalog"
+install -m 0755 "$PROJECT_DIR/software-center/server.py" "$A/usr/local/lib/devnode01/software-center/server.py"
+install -m 0644 "$PROJECT_DIR/docs/ATHENA-3D-VOICE-UX.md" "$A/usr/share/doc/devnode01/ATHENA-3D-VOICE-UX.md"
+install -m 0644 "$PROJECT_DIR/docs/SOFTWARE-CENTER.md" "$A/usr/share/doc/devnode01/SOFTWARE-STORE.md"
+echo "$MODEL_SHA  $MODEL" > "$A/usr/share/devnode01/models/model.sha256"
+
+cat > "$A/usr/lib/os-release" <<'OSREL'
+NAME="DevNode01 OS"
+PRETTY_NAME="DevNode01 OS - Arch Live"
+ID=devnode01
+ID_LIKE=arch
+ANSI_COLOR="0;36"
+HOME_URL="https://papadimitriou.pro"
+DOCUMENTATION_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU"
+SUPPORT_URL="https://github.com/vasilispapadimitriou2-dotcom/DevNode01-OU/issues"
+VARIANT="PC Live"
+VARIANT_ID=pc-live
+OSREL
+printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > "$A/etc/locale.conf"
+printf 'DevNode01 OS - Arch Live\\n\\l\\n' > "$A/etc/issue"
+
+cat > "$A/etc/systemd/system/athena-llama.service" <<'UNIT'
+[Unit]
+Description=DevNode01 Athena Offline Llama Runtime
+After=local-fs.target
+Before=athena-live.service
+[Service]
+Type=simple
+User=devnode
+Group=devnode
+Environment=HOME=/home/devnode
+ExecStart=/usr/bin/llama-server -m /usr/share/devnode01/models/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8081 --ctx-size 2048 --threads 2 --parallel 1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > "$A/etc/systemd/system/athena-live.service" <<'UNIT'
+[Unit]
+Description=DevNode01 Athena Local Bridge
+Requires=athena-llama.service
+After=athena-llama.service network.target
+[Service]
+Type=simple
+User=devnode
+Group=devnode
+Environment=HOME=/home/devnode
+ExecStart=/usr/bin/athena-live
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+UMask=0077
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > "$A/usr/local/bin/devnode01-ready-check" <<'READY'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+end=$((SECONDS + 240))
+while (( SECONDS < end )); do
+  health="$(curl --fail --silent --max-time 2 http://127.0.0.1:3000/api/health 2>/dev/null || true)"
+  if grep -q '"available":true' <<<"$health"; then
+    logger -t devnode01 DEVNODE01_ATHENA_READY
+    exit 0
+  fi
+  sleep 2
+done
+logger -t devnode01 DEVNODE01_ATHENA_NOT_READY
+exit 1
+READY
+chmod 0755 "$A/usr/local/bin/devnode01-ready-check"
+cat > "$A/etc/systemd/system/devnode01-ready.service" <<'UNIT'
+[Unit]
+Description=Verify DevNode01 Athena model readiness
+Requires=athena-live.service
+After=athena-live.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/devnode01-ready-check
+TimeoutStartSec=250
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+cat > "$A/etc/skel/.bash_profile" <<'PROFILE'
+if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]; then
+  exec dbus-run-session startx -- -nolisten tcp -noreset
+fi
+PROFILE
+cat > "$A/etc/skel/.xinitrc" <<'XINIT'
+#!/bin/sh
+set -eu
+export DISPLAY=:0
+export XDG_CURRENT_DESKTOP=DevNode01
+export XDG_SESSION_TYPE=x11
+export GTK_USE_PORTAL=1
+uid="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+umask 077
+mkdir -p /run/devnode01/firefox-profile "$HOME/.local/share/applications"
+pipewire >/run/devnode01/pipewire.log 2>&1 &
+wireplumber >/run/devnode01/wireplumber.log 2>&1 &
+pipewire-pulse >/run/devnode01/pipewire-pulse.log 2>&1 &
+openbox-session >/run/devnode01/openbox.log 2>&1 &
+wm_pid=$!
+tint2 >/run/devnode01/tint2.log 2>&1 &
+lxpolkit >/run/devnode01/lxpolkit.log 2>&1 &
+nm-applet --indicator >/run/devnode01/nm-applet.log 2>&1 &
+PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 /usr/local/lib/devnode01/software-center/server.py >/run/devnode01/software-store.log 2>&1 &
+store_pid=$!
+attempt=0
+until curl --fail --silent --max-time 2 http://127.0.0.1:8080/api/software/catalog >/dev/null; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 60 ]; then
+    logger -t devnode01 DEVNODE01_SOFTWARE_STORE_NOT_READY
+    kill "$store_pid" "$wm_pid" 2>/dev/null || true
+    exit 1
+  fi
+  sleep 1
+done
+logger -t devnode01 DEVNODE01_SOFTWARE_STORE_READY
+logger -t devnode01 DEVNODE01_XORG_OK
+logger -t devnode01 DEVNODE01_DESKTOP_READY
+exec firefox --no-remote --profile /run/devnode01/firefox-profile --kiosk --private-window http://127.0.0.1:8080
+XINIT
+chmod 0755 "$A/etc/skel/.xinitrc"
+
+mkdir -p "$A/usr/lib/firefox/distribution"
+cat > "$A/usr/lib/firefox/distribution/policies.json" <<'POLICY'
+{"policies":{"DisableTelemetry":true,"DisableFirefoxStudies":true,"DisablePocket":true,"DisableFirefoxAccounts":true,"PasswordManagerEnabled":false,"OfferToSaveLogins":false,"DisableAppUpdate":true}}
+POLICY
+cat > "$A/usr/lib/tmpfiles.d/devnode01.conf" <<'TMPFILES'
+d /run/devnode01 0750 devnode devnode -
+d /run/devnode01/apps 0750 devnode devnode -
+d /run/devnode01/firefox-profile 0700 devnode devnode -
+d /run/devnode01/software-center 0700 devnode devnode -
+TMPFILES
+cat > "$A/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<'GETTY'
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/agetty --autologin devnode --noclear %I $TERM
+GETTY
+cat > "$A/etc/systemd/journald.conf.d/devnode01-console.conf" <<'JOURNAL'
+[Journal]
+ForwardToConsole=yes
+TTYPath=/dev/console
+MaxLevelConsole=info
+JOURNAL
+
+cat > "$A/root/customize_airootfs.sh" <<'CUSTOMIZE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+for group in wheel audio video render input storage optical; do
+  getent group "$group" >/dev/null 2>&1 || groupadd "$group"
+done
+if ! id devnode >/dev/null 2>&1; then
+  if getent passwd 1000 >/dev/null 2>&1; then
+    useradd --create-home --user-group --groups wheel,audio,video,render,input,storage,optical --shell /bin/bash devnode
+  else
+    useradd --create-home --uid 1000 --user-group --groups wheel,audio,video,render,input,storage,optical --shell /bin/bash devnode
+  fi
+else
+  usermod --append --groups wheel,audio,video,render,input,storage,optical devnode
+fi
+passwd --lock devnode >/dev/null 2>&1 || true
+install -d -o devnode -g devnode -m 0700 /home/devnode/.local/share/applications
+cp -f /etc/skel/.bash_profile /home/devnode/.bash_profile
+cp -f /etc/skel/.xinitrc /home/devnode/.xinitrc
+chown -R devnode:devnode /home/devnode
+chmod 0700 /home/devnode
+mkdir -p /etc/systemd/system/multi-user.target.wants /etc/systemd/system/getty.target.wants
+ln -sfn /usr/lib/systemd/system/NetworkManager.service /etc/systemd/system/multi-user.target.wants/NetworkManager.service
+for unit in athena-llama.service athena-live.service devnode01-ready.service; do
+  ln -sfn "/etc/systemd/system/$unit" "/etc/systemd/system/multi-user.target.wants/$unit"
+done
+ln -sfn /usr/lib/systemd/system/getty@.service /etc/systemd/system/getty.target.wants/getty@tty1.service
+ln -sfn /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target
+sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+sed -i 's/^#el_GR.UTF-8 UTF-8/el_GR.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen
+CUSTOMIZE
+chmod 0755 "$A/root/customize_airootfs.sh"
+
+cat > "$A/usr/share/devnode01/build-info.txt" <<INFO
+Product: DevNode01 OS - Arch Live
+Release: $RELEASE
+Base: Arch Linux x86_64 (ArchISO, systemd, pacman)
+Boot: UEFI systemd-boot; non-installable hybrid ISO/USB
+Desktop: Xorg + Openbox + Tint2 + Firefox kiosk with the DevNode01 WebGL shell
+Athena: bundled offline Llama 3.2 1B Instruct GGUF Q4_K_M via llama.cpp; local Go bridge
+Software Store: local Python source-build interface; CMake, Meson, Cargo, Go; bubblewrap isolation
+Storage: ArchISO Live overlay; no installer or automatic internal-disk write
+Model SHA-256: $MODEL_SHA
+INFO
+
+log "Build Arch-native UEFI Live ISO with mkarchiso"
+rm -rf "$WORK"; mkdir -p "$WORK"
+sudo mkarchiso -v -w "$WORK" -o "$DIST" "$PROFILE"
+sudo chown -R "$(id -u):$(id -g)" "$DIST"
+ISO="$(find "$DIST" -maxdepth 1 -type f -name "devnode01-$RELEASE-x86_64.iso" -print -quit)"
+[[ -n "$ISO" && -s "$ISO" ]] || fail "mkarchiso did not produce the ISO."
+IMG="$DIST/devnode01-arch-live-$RELEASE-x86_64.img"
+rm -f "$IMG"; ln "$ISO" "$IMG"
+sha256sum "$ISO" > "$ISO.sha256"; sha256sum "$IMG" > "$IMG.sha256"
+
+log "QEMU/OVMF UEFI USB and desktop validation"
+OVMF_CODE="$(find /usr/share/edk2 -type f \( -name OVMF_CODE.4m.fd -o -name OVMF_CODE.fd \) -print -quit 2>/dev/null || true)"
+[[ -n "$OVMF_CODE" ]] || fail "OVMF_CODE not found; install edk2-ovmf."
+OVMF_DIR="$(dirname "$OVMF_CODE")"
+if [[ "$OVMF_CODE" == *4m.fd ]]; then OVMF_VARS="$OVMF_DIR/OVMF_VARS.4m.fd"; else OVMF_VARS="$OVMF_DIR/OVMF_VARS.fd"; fi
+[[ -s "$OVMF_VARS" ]] || fail "Matching OVMF_VARS not found."
+QD="$(mktemp -d "${TMPDIR:-/tmp}/devnode01-qemu.XXXXXX")"
+QLOG="$DIST/qemu-uefi-usb.log"; PPM="$QD/desktop.ppm"; PNG="$DIST/devnode01-arch-live-qemu-gui.png"
+cp "$OVMF_VARS" "$QD/OVMF_VARS.fd"
+qemu-system-x86_64 -machine q35,accel=tcg -m 6144 -smp 4 -device virtio-vga \
+  -drive "if=none,id=usbboot,format=raw,readonly=on,file=$IMG" \
+  -device qemu-xhci,id=usb-controller -device usb-storage,drive=usbboot,bootindex=1 \
+  -boot order=c -display vnc=127.0.0.1:1 -serial "file:$QLOG" \
+  -monitor "unix:$QD/monitor.sock,server,nowait" -no-reboot \
+  -drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE" \
+  -drive "if=pflash,format=raw,unit=1,file=$QD/OVMF_VARS.fd" > "$QD/qemu-stderr.log" 2>&1 &
+QPID=$!
+cleanup(){ kill "$QPID" 2>/dev/null || true; wait "$QPID" 2>/dev/null || true; rm -rf "$QD"; }
+trap cleanup EXIT
+ready=0; end=$((SECONDS + 360))
+while (( SECONDS < end )); do
+  if grep -q DEVNODE01_DESKTOP_READY "$QLOG" 2>/dev/null && \
+     grep -q DEVNODE01_SOFTWARE_STORE_READY "$QLOG" 2>/dev/null && \
+     grep -q DEVNODE01_ATHENA_READY "$QLOG" 2>/dev/null; then ready=1; break; fi
+  kill -0 "$QPID" 2>/dev/null || break
+  sleep 2
+done
+if (( ready != 1 )); then
+  echo "QEMU did not confirm Desktop + Athena + Software Store readiness." >&2
+  cat "$QLOG" >&2 || true; cat "$QD/qemu-stderr.log" >&2 || true
+  exit 1
+fi
+sleep 8
+python3 - "$QD/monitor.sock" "$PPM" <<'PYSCREEN'
+import os, socket, sys, time
+path, ppm = sys.argv[1:3]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(1)
+end = time.monotonic() + 15
+while True:
+    try: s.connect(path); break
+    except OSError:
+        if time.monotonic() > end: raise SystemExit("QEMU monitor socket unavailable.")
+        time.sleep(.2)
+def prompt(label, timeout):
+    data = bytearray(); end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try: part = s.recv(4096)
+        except socket.timeout: continue
+        if not part: raise SystemExit("QEMU monitor closed while waiting for " + label)
+        data.extend(part)
+        if b"(qemu)" in data: return bytes(data)
+    raise SystemExit("Timed out waiting for QEMU " + label + ": " + data.decode(errors="replace"))
+try:
+    prompt("initial prompt", 15)
+    s.sendall(("screendump " + ppm + chr(10)).encode())
+    reply = prompt("screendump response", 20)
+    if b"Error" in reply or b"failed" in reply.lower(): raise SystemExit(reply.decode(errors="replace"))
+finally: s.close()
+end = time.monotonic() + 10
+while not os.path.isfile(ppm) or os.path.getsize(ppm) < 1024:
+    if time.monotonic() > end: raise SystemExit("QEMU did not create its PPM screenshot.")
+    time.sleep(.2)
+PYSCREEN
+python3 - "$PPM" "$PNG" <<'PYPNG'
+import os, sys
+from PIL import Image, ImageChops
+src, dst = sys.argv[1:3]
+with Image.open(src) as original:
+    im = original.convert("RGB"); w, h = im.size
+    if w < 800 or h < 600: raise SystemExit(f"Screenshot too small: {w}x{h}")
+    flat = Image.new("RGB", im.size, im.getpixel((0,0)))
+    if ImageChops.difference(im, flat).getbbox() is None: raise SystemExit("Screenshot is uniform.")
+    hist = im.convert("L").histogram(); visible = sum(hist[48:]) / (w*h)
+    if visible < .01: raise SystemExit(f"Screenshot effectively black: {visible:.2%}")
+    im.save(dst, format="PNG", optimize=True)
+with Image.open(dst) as check: check.verify()
+print(f"Verified Arch Live desktop screenshot: {w}x{h}; visible={visible:.1%}")
+PYPNG
+for marker in DEVNODE01_XORG_OK DEVNODE01_DESKTOP_READY DEVNODE01_SOFTWARE_STORE_READY DEVNODE01_ATHENA_READY; do
+  grep -q "$marker" "$QLOG" || fail "Missing QEMU marker: $marker"
+done
+sha256sum "$PNG" > "$PNG.sha256"
+cat > "$DIST/build-info.txt" <<INFO
+Product: DevNode01 OS - Arch Live
+Release: $RELEASE
+Base: Arch Linux x86_64 / ArchISO / systemd / pacman
+Athena: local/offline Llama 3.2 1B Q4_K_M via llama.cpp
+Software Store: source build manager (CMake, Meson, Cargo, Go) sandboxed with bubblewrap
+UI: DevNode01 WebGL shell, responsive layout, local-only interface
+QEMU UEFI/OVMF: PASS
+Desktop: DEVNODE01_DESKTOP_READY
+Software Store: DEVNODE01_SOFTWARE_STORE_READY
+Athena: DEVNODE01_ATHENA_READY
+Model SHA-256: $MODEL_SHA
+Physical HP t630 validation: pending
+INFO
+log "BUILD COMPLETE: ISO, USB image alias, checksums and GUI evidence"
+ls -lh "$ISO" "$ISO.sha256" "$IMG" "$IMG.sha256" "$PNG" "$PNG.sha256" "$QLOG" "$DIST/build-info.txt"
+echo "The script did not write to a USB drive or internal disk."
+echo "After checking the target device, write manually, e.g.: sudo dd if='$IMG' of=/dev/sdX bs=4M status=progress conv=fsync && sync"
