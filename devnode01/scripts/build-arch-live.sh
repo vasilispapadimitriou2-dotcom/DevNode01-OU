@@ -265,6 +265,7 @@ VOSKNOTICE
 install -m 0644 "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$A/usr/share/licenses/devnode01/THIRD_PARTY_NOTICES.md"
 install -m 0644 "$PROJECT_DIR/PUBLIC-NOTICE.md" "$A/usr/share/licenses/devnode01/PUBLIC-NOTICE.md"
 install -m 0644 "$REPO_ROOT/assets/devnode01-logo.webp" "$A/usr/share/plymouth/themes/devnode01/devnode01-logo.webp"
+install -m 0644 "$REPO_ROOT/assets/devnode01-boot-branding.webp" "$A/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
 install -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$A/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
 install -m 0644 "$PROJECT_DIR/plymouth/devnode01.script" "$A/usr/share/plymouth/themes/devnode01/devnode01.script"
 install -m 0755 "$SCRIPT_DIR/generate-plymouth-splash.py" "$A/usr/local/bin/devnode01-generate-plymouth-splash"
