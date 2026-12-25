@@ -33,6 +33,9 @@ APPS_ROOT = Path("/run/devnode01/apps")
 TOKEN_FILE = Path("/run/devnode01/software-center.token")
 HOME = Path(os.environ.get("HOME", "/home/devnode"))
 MAX_BODY = 64 * 1024
+MAX_VOICE_AUDIO_BYTES = 8 * 1024 * 1024
+MAX_VOICE_AUDIO_SECONDS = 20
+VOICE_MODEL_DIR = Path("/usr/share/devnode01/voice/vosk-model-small-en-us-0.15")
 MAX_SOURCE_BYTES = 512 * 1024 * 1024
 MAX_OUTPUT_BYTES = 1024 * 1024 * 1024
 MAX_BUILD_SECONDS = 1800
@@ -506,6 +509,63 @@ def clean_job(job: dict) -> dict:
 def json_bytes(value: object) -> bytes:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
+
+_voice_model = None
+_voice_processing_lock = threading.Lock()
+
+
+def transcribe_english_audio(audio: bytes) -> str:
+    """Transcribe a short browser-recorded audio clip locally with Vosk."""
+    global _voice_model
+    if not audio or len(audio) > MAX_VOICE_AUDIO_BYTES:
+        raise ValueError("Audio clip is empty or too large.")
+    if not VOICE_MODEL_DIR.is_dir():
+        raise RuntimeError("The offline English voice model is not installed.")
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError("The local audio decoder (ffmpeg) is unavailable.")
+
+    # Serialize inference so simultaneous requests cannot exhaust the Live system's RAM.
+    if not _voice_processing_lock.acquire(blocking=False):
+        raise RuntimeError("Athena voice input is already processing another recording.")
+    try:
+        try:
+            from vosk import KaldiRecognizer, Model, SetLogLevel
+        except ImportError as exc:
+            raise RuntimeError("The offline Vosk speech engine is not installed.") from exc
+
+        if _voice_model is None:
+            SetLogLevel(-1)
+            _voice_model = Model(str(VOICE_MODEL_DIR))
+
+        decoded = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-i", "pipe:0", "-t", str(MAX_VOICE_AUDIO_SECONDS),
+                "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1",
+            ],
+            input=audio,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=25,
+            check=False,
+        )
+        if decoded.returncode != 0 or not decoded.stdout:
+            raise ValueError("Could not decode the microphone recording. Try again.")
+        recognizer = KaldiRecognizer(_voice_model, 16000)
+        pcm = decoded.stdout
+        for offset in range(0, len(pcm), 8000):
+            recognizer.AcceptWaveform(pcm[offset:offset + 8000])
+        result = json.loads(recognizer.FinalResult())
+        text = re.sub(r"\\s+", " ", str(result.get("text", ""))).strip()
+        if not text:
+            raise ValueError("No English speech was detected. Speak clearly and try again.")
+        return text
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Voice transcription timed out. Use a shorter recording.") from exc
+    finally:
+        _voice_processing_lock.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "DevNode01Desktop/0.1"
 
@@ -570,6 +630,15 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/health", "/api/system"):
             self.proxy_athena("GET", path)
             return
+        if path == "/api/voice/status":
+            self.send(200, json_bytes({
+                "available": VOICE_MODEL_DIR.is_dir() and shutil.which("ffmpeg") is not None,
+                "language": "en-US",
+                "engine": "Vosk offline",
+                "maximum_seconds": MAX_VOICE_AUDIO_SECONDS,
+                "network_required": False,
+            }))
+            return
         if path == "/api/stats":
             self.send(200, json_bytes(get_sys_stats()))
             return
@@ -622,6 +691,35 @@ class Handler(BaseHTTPRequestHandler):
             self.send(403, b"Forbidden", "text/plain; charset=utf-8")
             return
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/voice/transcribe":
+            content_type = self.headers.get_content_type()
+            if not content_type.startswith("audio/") or self.headers.get("Transfer-Encoding"):
+                self.send(415, json_bytes({"error": "Send a browser-recorded audio clip."}))
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            if length < 1 or length > MAX_VOICE_AUDIO_BYTES:
+                self.send(413, json_bytes({"error": "Recording is empty or exceeds the 8 MiB limit."}))
+                return
+            audio = self.rfile.read(length)
+            if len(audio) != length:
+                self.send(400, json_bytes({"error": "Incomplete microphone recording."}))
+                return
+            try:
+                transcript = transcribe_english_audio(audio)
+                self.send(200, json_bytes({
+                    "text": transcript,
+                    "language": "en-US",
+                    "engine": "Vosk offline",
+                    "network_used": False,
+                }))
+            except ValueError as exc:
+                self.send(422, json_bytes({"error": str(exc)}))
+            except RuntimeError as exc:
+                self.send(503, json_bytes({"error": str(exc)}))
+            return
         if path == "/api/chat":
             if int(self.headers.get("Content-Length", "0")) > MAX_BODY:
                 self.send(413, b"Request too large", "text/plain; charset=utf-8")
