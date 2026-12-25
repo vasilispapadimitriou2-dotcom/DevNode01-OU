@@ -268,7 +268,7 @@ install -m 0644 "$REPO_ROOT/assets/devnode01-logo.webp" "$A/usr/share/plymouth/t
 install -m 0644 "$REPO_ROOT/assets/devnode01-boot-branding.webp" "$A/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
 install -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$A/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
 install -m 0644 "$PROJECT_DIR/plymouth/devnode01.script" "$A/usr/share/plymouth/themes/devnode01/devnode01.script"
-install -m 0755 "$SCRIPT_DIR/generate-plymouth-splash.py" "$A/usr/local/bin/python3 /usr/local/bin/devnode01-generate-plymouth-splash"
+install -m 0755 "$SCRIPT_DIR/generate-plymouth-splash.py" "$A/usr/local/bin/devnode01-generate-plymouth-splash"
 install -m 0644 "$PROJECT_DIR/ui/athena-shell.html" "$A/usr/share/devnode01/ui/athena-shell.html"
 sed -i 's/x86_64 · Legacy BIOS · UEFI/x86_64 · UEFI LIVE/g' "$A/usr/share/devnode01/ui/athena-shell.html"
 install -m 0644 "$PROJECT_DIR/ui/athena-shell.css" "$A/usr/share/devnode01/ui/athena-shell.css"
@@ -459,7 +459,7 @@ else
 fi
 passwd --lock devnode >/dev/null 2>&1 || true
 # Generate the full-screen branded splash and activate the Plymouth theme.
-devnode01-generate-plymouth-splash
+python3 /usr/local/bin/devnode01-generate-plymouth-splash
 ln -sfn /usr/share/plymouth/themes/devnode01/devnode01.plymouth /usr/share/plymouth/themes/default.plymouth
 install -d -m 0755 /etc/plymouth
 cat > /etc/plymouth/plymouthd.conf <<'PLYMOUTHCONF'
