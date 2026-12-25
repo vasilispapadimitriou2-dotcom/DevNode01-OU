@@ -463,7 +463,7 @@ passwd --lock devnode >/dev/null 2>&1 || true
 # This is a non-installable, RAM-only Live OS. Enable sudo for the local console user.
 # Do not reuse this NOPASSWD policy in an installable or multi-user server image.
 install -d -m 0750 /etc/sudoers.d
-printf '%s\\n' 'devnode ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-devnode-live
+printf '%s\n' 'devnode ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-devnode-live
 chmod 0440 /etc/sudoers.d/10-devnode-live
 visudo -cf /etc/sudoers.d/10-devnode-live
 # Generate the full-screen branded splash and activate the Plymouth theme.
