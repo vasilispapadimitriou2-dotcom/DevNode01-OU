@@ -172,6 +172,7 @@ xdg-utils
 xdg-user-dirs
 python
 python-pillow
+plymouth
 python-vosk
 ffmpeg
 git
@@ -219,21 +220,25 @@ bootmodes=('uefi.systemd-boot')
 PROFILEDEF
 shopt -s nullglob
 for entry in "$PROFILE"/efiboot/loader/entries/*.conf; do
-  # Temporary diagnostic boot: send kernel/systemd/udev messages to the physical display.
-  # Do not make the serial port the primary console on a desktop machine.
+  # Hide verbose kernel output behind the branded Plymouth splash.
   sed -i -E '/^options[[:space:]]/ {
     s/[[:space:]]+quiet([[:space:]]|$)/ /g
     s/[[:space:]]+splash([[:space:]]|$)/ /g
+    s/[[:space:]]+loglevel=[^[:space:]]+//g
+    s/[[:space:]]+systemd\.show_status=[^[:space:]]+//g
+    s/[[:space:]]+systemd\.log_level=[^[:space:]]+//g
+    s/[[:space:]]+systemd\.log_target=[^[:space:]]+//g
+    s/[[:space:]]+rd\.udev\.log_level=[^[:space:]]+//g
     s/[[:space:]]+console=ttyS0([^[:space:]]*)//g
     s/[[:space:]]+/ /g
     s/[[:space:]]*$//
-    s/$/ console=tty0 loglevel=7 systemd.show_status=1 systemd.log_level=debug systemd.log_target=console rd.udev.log_level=debug/
+    s/$/ quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3/
   }' "$entry"
 done
 shopt -u nullglob
 
 A="$PROFILE/airootfs"
-mkdir -p "$A/usr/bin" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models" "$A/usr/share/devnode01/voice" \
+mkdir -p "$A/usr/bin" "$A/usr/share/plymouth/themes/devnode01" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models" "$A/usr/share/devnode01/voice" \
   "$A/usr/share/licenses/devnode01" "$A/usr/share/licenses/llama3.2" "$A/usr/share/licenses/vosk" "$A/usr/share/doc/devnode01" \
   "$A/usr/local/lib/devnode01/software-center" "$A/usr/local/bin" "$A/etc/devnode01" \
   "$A/etc/skel" "$A/etc/systemd/system/multi-user.target.wants" \
@@ -259,6 +264,10 @@ The upstream Vosk model list identifies this model as Apache-2.0.
 VOSKNOTICE
 install -m 0644 "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$A/usr/share/licenses/devnode01/THIRD_PARTY_NOTICES.md"
 install -m 0644 "$PROJECT_DIR/PUBLIC-NOTICE.md" "$A/usr/share/licenses/devnode01/PUBLIC-NOTICE.md"
+install -m 0644 "$REPO_ROOT/assets/devnode01-logo.webp" "$A/usr/share/plymouth/themes/devnode01/devnode01-logo.webp"
+install -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$A/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
+install -m 0644 "$PROJECT_DIR/plymouth/devnode01.script" "$A/usr/share/plymouth/themes/devnode01/devnode01.script"
+install -m 0755 "$SCRIPT_DIR/generate-plymouth-splash.py" "$A/usr/local/bin/devnode01-generate-plymouth-splash"
 install -m 0644 "$PROJECT_DIR/ui/athena-shell.html" "$A/usr/share/devnode01/ui/athena-shell.html"
 sed -i 's/x86_64 · Legacy BIOS · UEFI/x86_64 · UEFI LIVE/g' "$A/usr/share/devnode01/ui/athena-shell.html"
 install -m 0644 "$PROJECT_DIR/ui/athena-shell.css" "$A/usr/share/devnode01/ui/athena-shell.css"
@@ -448,6 +457,17 @@ else
   usermod --append --groups wheel,audio,video,render,input,storage,optical devnode
 fi
 passwd --lock devnode >/dev/null 2>&1 || true
+# Generate the full-screen branded splash and activate the Plymouth theme.
+devnode01-generate-plymouth-splash
+ln -sfn /usr/share/plymouth/themes/devnode01/devnode01.plymouth /usr/share/plymouth/themes/default.plymouth
+# Load Plymouth from the initramfs before the real root is mounted.
+if grep -q '^HOOKS=' /etc/mkinitcpio.conf; then
+  sed -i -E '/^HOOKS=/ {
+    s/(^|[[:space:]])plymouth([[:space:]]|$)/ /g
+    s/[[:space:]]filesystems([[:space:]]|$)/ plymouth filesystems/
+  }' /etc/mkinitcpio.conf
+  mkinitcpio -P
+fi
 install -d -o devnode -g devnode -m 0700 /home/devnode/.local/share/applications
 cp -f /etc/skel/.bash_profile /home/devnode/.bash_profile
 cp -f /etc/skel/.xinitrc /home/devnode/.xinitrc
