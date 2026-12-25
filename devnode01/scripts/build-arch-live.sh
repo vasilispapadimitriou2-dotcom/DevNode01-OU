@@ -460,6 +460,13 @@ passwd --lock devnode >/dev/null 2>&1 || true
 # Generate the full-screen branded splash and activate the Plymouth theme.
 devnode01-generate-plymouth-splash
 ln -sfn /usr/share/plymouth/themes/devnode01/devnode01.plymouth /usr/share/plymouth/themes/default.plymouth
+install -d -m 0755 /etc/plymouth
+cat > /etc/plymouth/plymouthd.conf <<'PLYMOUTHCONF'
+[Daemon]
+Theme=devnode01
+ShowDelay=0
+DeviceTimeout=8
+PLYMOUTHCONF
 # Load Plymouth from the initramfs before the real root is mounted.
 if grep -q '^HOOKS=' /etc/mkinitcpio.conf; then
   sed -i -E '/^HOOKS=/ {
