@@ -1,54 +1,40 @@
-# DevNode01 — PC Live Development Roadmap
+# DevNode01 — PC Edition Roadmap
 
-DevNode01 is an independently developed operating-system product using pinned upstream source components. The immediate product is one x86_64 PC Live edition. A Server edition and installable product are explicitly out of scope.
+The current product direction is a lightweight, installable x86_64 Arch Linux desktop focused on the DevNode01 Cloud Workspaces service. The former Athena/Llama/Vosk and Software Center scope is retired from this edition.
 
-## Phase 0 — Custom PC Live base
+## Phase 1 — Arch Live foundation
 
-- Verified Linux kernel source and GRUB for Legacy BIOS + UEFI.
-- Static BusyBox/musl initramfs.
-- Read-only SquashFS root with a RAM-backed OverlayFS upper layer.
-- Custom root init and keyboard recovery Control Center.
-- Read-only hardware, network and storage diagnostics.
-- Bundled Llama 3.2 1B Instruct quantized local model.
-- llama.cpp runtime and loopback-only Athena bridge.
-- Checksums, provenance and QEMU firmware boot tests.
+- ArchISO UEFI x86_64 Live image.
+- IceWM desktop with LightDM.
+- NetworkManager, common graphics/input support, audio stack and Firefox.
+- AppImage execution support through FUSE 2 and FUSE 3.
+- DevNode01 Cloud Workspaces desktop shortcut: https://workspaces.devnode01.eu.
+- Shared DevNode01 logo artwork for desktop wallpaper and Plymouth boot splash.
 
-## Phase 1 — Graphical PC Live desktop
+## Phase 2 — Calamares installation
 
-- Fixed Debian Trixie package snapshot for Xorg, Openbox, Firefox ESR, Mesa, firmware, audio, networking, Python and build toolchains.
-- Ported the LegOS Pro local UI-server/session pattern to a new DevNode01 Python gateway at 127.0.0.1:8080.
-- Xorg starts without TCP listening; Openbox and Firefox ESR kiosk run as the unprivileged devnode user.
-- The Python gateway serves the custom DevNode01 WebGL shell, local system telemetry, installed app list and Software Center APIs.
-- Rofi exposes application entries created by the Software Center; CLI tools can launch in xterm.
-- The keyboard Control Center remains the recovery path if graphics initialization fails.
-- Validate displays, keyboards, pointing devices, networking, audio and GPU support on HP t630 plus a reference PC.
-- Benchmark memory pressure with Firefox and the bundled local model.
+- Use the Arch Linux Calamares Installer (ALCI) repository and ArchISO integration pattern.
+- Maintain DevNode01-owned Calamares settings, module configuration and branding.
+- Build a clean target Arch root filesystem separately with pacstrap.
+- Embed the target root as SquashFS and install it through Calamares unpackfs.
+- Require explicit user disk/partition selection; no destructive action is preselected.
+- Install GRUB for UEFI and generate target initramfs before packaging.
+- Verify installation in QEMU/OVMF before physical-device testing.
 
-## Phase 2 — User-selected source Software Center
+## Phase 3 — Validation and release
 
-- Allow public HTTPS GitHub repositories and optional branch/tag/commit selection.
-- Pin and record exact source commit before build.
-- Detect supported CMake, Meson, Cargo-vendor and Go-vendor projects without executing source during inspection.
-- Require explicit source/license review confirmation.
-- Compile with fixed DevNode01 build commands inside bubblewrap with no network namespace.
-- Reject unsafe build output and stage selected executables only into the RAM Live session.
-- Allow the user to choose graphical or xterm-based CLI launch.
-- Validate launchers and confirm all build artifacts disappear at reboot.
-- Expand build systems only after adding tests and deterministic dependency handling.
-
-## Phase 3 — Athena local intelligence
-
-- Improve Greek and multilingual behavior with measured, compatible local models.
-- Add local conversation context without silently persisting user data.
-- Evaluate lightweight offline speech recognition and synthesis separately.
-- Only consider OS actions through a typed, least-privilege permission broker with explicit confirmation.
+- Verify Live boot and desktop startup in QEMU/OVMF.
+- Complete a full Calamares install to a disposable virtual disk.
+- Verify first boot, LightDM/IceWM, network, audio, wallpaper and Workspaces launcher.
+- Test AppImage execution and FUSE compatibility.
+- Validate on HP t630 and at least one reference PC.
+- Publish checksums, package manifest, upstream ALCI commit and known limitations.
 
 ## Deferred product lines
 
-- Server profile and headless Server edition: deferred until the PC Live product is stable.
-- Disk installer and persistent deployment: not included in the current product scope.
-- Package repository and persistent software update system: future architecture milestone.
+- Server/headless edition.
+- Secure Boot signing and key management.
+- Persistent software repository and automatic update service.
+- Additional architectures beyond x86_64 UEFI.
 
-## Release requirements
-
-Signed source/model provenance, full license compliance package, reproducible build metadata, BIOS/UEFI tests, physical HP t630 validation, documented hardware compatibility, memory/performance benchmarks and security review. No feature is considered production-ready based only on a design mockup or a successful CI build.
+A successful ISO build is not sufficient to call the installer production-ready. Installation, first boot and physical hardware validation remain required release gates.
