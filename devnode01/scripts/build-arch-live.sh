@@ -284,10 +284,10 @@ UNIT
 cat > "$A/etc/skel/.bash_profile" <<'PROFILE'
 if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]; then
   mkdir -p /run/devnode01
-  printf '\n[DevNode01] Starting graphical session; live Xorg/startx output follows.\\n'
+  printf '\n[DevNode01] Starting graphical session; live Xorg/startx output follows.\n'
   dbus-run-session startx -- -nolisten tcp -noreset 2>&1 | tee /run/devnode01/startx.log
   startx_status=${PIPESTATUS[0]}
-  printf '\n[DevNode01] Graphical session exited with status %s.\\n' "$startx_status"
+  printf '\n[DevNode01] Graphical session exited with status %s.\n' "$startx_status"
   printf '[DevNode01] Last 100 diagnostic lines from /run/devnode01/startx.log:\n'
   tail -n 100 /run/devnode01/startx.log
   printf '\n[DevNode01] The shell remains available for diagnosis.\n'
