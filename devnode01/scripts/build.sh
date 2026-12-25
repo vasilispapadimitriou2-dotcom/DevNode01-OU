@@ -34,7 +34,7 @@ python3 -c "from PIL import Image" >/dev/null 2>&1 || fail "Install python-pillo
 [[ -d "$CALAMARES_DIR/modules" ]] || fail "Missing Calamares modules."
 [[ -s "$BRANDING" ]] || fail "Missing assets/devnode01-logo.webp (shared boot/wallpaper artwork)."
 
-HOST_PKGS=(archiso arch-install-scripts squashfs-tools)
+HOST_PKGS=(archiso arch-install-scripts squashfs-tools python-pillow)
 missing=()
 for p in "${HOST_PKGS[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (("${#missing[@]}")); then sudo pacman -Syu --needed "${missing[@]}"; fi
