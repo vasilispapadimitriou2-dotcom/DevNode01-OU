@@ -116,7 +116,8 @@ EOF
     mkinitcpio -P
   fi
   passwd -l root >/dev/null 2>&1 || true
-TARGET_SETUPsudo test -s "$TARGET_ROOT/boot/vmlinuz-linux" || fail "Target root is missing the Linux kernel."
+TARGET_SETUP
+sudo test -s "$TARGET_ROOT/boot/vmlinuz-linux" || fail "Target root is missing the Linux kernel."
 sudo test -s "$TARGET_ROOT/boot/initramfs-linux.img" || fail "Target root is missing its generated initramfs."
 sudo test -x "$TARGET_ROOT/usr/bin/icewm" || fail "Target root is missing IceWM."
 sudo test -x "$TARGET_ROOT/usr/bin/lightdm" || fail "Target root is missing LightDM."
