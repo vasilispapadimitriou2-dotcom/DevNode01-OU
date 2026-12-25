@@ -1,7 +1,15 @@
-# Installer status — deferred
+# Installer status — Calamares integration
 
-The current DevNode01 product is a non-installable PC Live system. It intentionally contains no disk installer, partition editor, filesystem formatter, persistent deployment workflow or Server profile.
+The former Athena installer concept is retired. DevNode01 OS no longer depends on Athena, Llama, Vosk or any offline AI service during boot or installation.
 
-The previous installer concept is retained as historical design input only. It must not be built into the PC Live edition or displayed in its user interface. The internal SSD of the HP t630 must remain unchanged during all project validation.
+The current installable PC edition uses the Arch Linux Calamares Installer (ALCI) project as its ArchISO/Calamares integration reference. DevNode01 maintains its own Calamares settings, module configuration, branding, package manifest and clean target root filesystem.
 
-Any future installable product requires a separate product decision and a new safety architecture review. It is not part of the current roadmap.
+The build creates a separate Arch installation root with pacstrap and embeds it as a SquashFS payload. Calamares uses the unpackfs module to install that root onto the partitions explicitly selected by the user. The live session itself is not copied to the installed system.
+
+The installer must never select or erase a disk by default. The partition page starts with no preselected installation action. Physical installation remains gated on QEMU/OVMF testing and subsequent hardware validation.
+
+See:
+- ../scripts/build.sh
+- ../calamares/settings.conf
+- ../calamares/modules/
+- ../packages/arch-live-packages.txt
