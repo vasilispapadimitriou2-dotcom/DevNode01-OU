@@ -12,3 +12,29 @@
 .voice-feedback{min-height:24px;padding:8px 4px 0;color:#6d929f;font-size:8px;letter-spacing:.1em;line-height:1.5;overflow-wrap:anywhere}
 .voice-feedback.error{color:#f0a3a8}
 .voice-feedback.active{color:#8ef3e3}
+
+/* DevNode01 Dock Station — floating desktop launcher */
+.rail{display:none!important}
+.workspace{margin-left:0!important;padding-bottom:112px!important;max-width:1760px;margin-right:auto}
+.dock-station{position:fixed;z-index:30;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid rgba(105,241,231,.28);border-radius:20px;background:rgba(5,16,27,.88);backdrop-filter:blur(24px) saturate(150%);box-shadow:0 16px 55px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.07),0 0 35px rgba(52,204,199,.09)}
+.dock-brand{width:39px;height:39px;display:grid;place-items:center;position:relative;border-radius:12px;background:linear-gradient(145deg,#8ffbf1,#3196a2);color:#061a21;font-size:19px;font-weight:950;box-shadow:0 0 20px #49e5e039}
+.dock-brand span{position:absolute;right:4px;bottom:3px;font-size:7px}
+.dock-divider{height:30px;width:1px;background:rgba(105,241,231,.2);margin:0 3px}
+.dock-item{position:relative;width:52px;height:53px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid transparent;border-radius:13px;background:transparent;color:#9bb8c2;text-decoration:none;cursor:pointer;transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.dock-item>span{font-size:21px;line-height:24px}
+.dock-item small{font-size:7px;letter-spacing:.04em;color:#7897a2}
+.dock-item:hover{transform:translateY(-5px);background:rgba(36,91,100,.42);border-color:rgba(105,241,231,.3);color:#bffff7;box-shadow:0 0 22px rgba(65,218,207,.13)}
+.dock-item.active{background:rgba(37,111,111,.34);border-color:rgba(105,241,231,.38);color:#8ffbf1;box-shadow:inset 0 0 18px rgba(65,218,207,.08)}
+.dock-item.active:after{content:"";position:absolute;bottom:-5px;width:4px;height:4px;border-radius:50%;background:#79f4e5;box-shadow:0 0 9px #79f4e5}
+.dock-item.active small{color:#a7f8ec}
+.dock-external{cursor:pointer}
+@media(max-width:680px){
+ .workspace{padding-bottom:105px!important}
+ .dock-station{bottom:9px;gap:3px;padding:7px 8px;border-radius:17px;max-width:calc(100vw - 16px)}
+ .dock-brand{width:32px;height:36px;font-size:16px;border-radius:10px}
+ .dock-item{width:43px;height:47px;border-radius:11px}
+ .dock-item>span{font-size:19px}
+ .dock-item small{font-size:6px}
+ .dock-divider{height:25px;margin:0 1px}
+}
+@media(prefers-reduced-motion:reduce){.dock-item{transition:none}}

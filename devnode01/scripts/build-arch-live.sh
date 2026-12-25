@@ -7,7 +7,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$PROJECT_DIR/.." && pwd)"
-RELEASE="0.1.0-alpha.1-arch"
+RELEASE="0.1.0-alpha.2-arch"
 BUILD_ROOT="${BUILD_ROOT:-$REPO_ROOT/.build-arch-live}"
 PROFILE="$BUILD_ROOT/profile"
 WORK="$BUILD_ROOT/work"
@@ -308,21 +308,23 @@ UNIT
 cat > "$A/etc/systemd/system/athena-live.service" <<'UNIT'
 [Unit]
 Description=DevNode01 Athena Local Bridge
-Requires=athena-llama.service
+# Keep the local UI/API available even if llama.cpp is still loading or fails.
+Wants=athena-llama.service
 After=athena-llama.service network.target
-StartLimitIntervalSec=60
-StartLimitBurst=3
+StartLimitIntervalSec=180
+StartLimitBurst=5
 [Service]
 Type=simple
 User=devnode
 Group=devnode
 Environment=HOME=/home/devnode
-# Fail early with a clear journal entry instead of an opaque 203/EXEC restart loop.
 ExecStartPre=/usr/bin/test -x /usr/bin/athena-live
-ExecStartPre=/usr/bin/athena-live --version
+ExecStartPre=/usr/bin/test -r /usr/share/devnode01/ui/athena-shell.html
 ExecStart=/usr/bin/athena-live
+StandardOutput=journal
+StandardError=journal
 Restart=on-failure
-RestartSec=10
+RestartSec=8
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
@@ -458,6 +460,12 @@ else
   usermod --append --groups wheel,audio,video,render,input,storage,optical devnode
 fi
 passwd --lock devnode >/dev/null 2>&1 || true
+# This is a non-installable, RAM-only Live OS. Enable sudo for the local console user.
+# Do not reuse this NOPASSWD policy in an installable or multi-user server image.
+install -d -m 0750 /etc/sudoers.d
+printf '%s\\n' 'devnode ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-devnode-live
+chmod 0440 /etc/sudoers.d/10-devnode-live
+visudo -cf /etc/sudoers.d/10-devnode-live
 # Generate the full-screen branded splash and activate the Plymouth theme.
 python3 /usr/local/bin/devnode01-generate-plymouth-splash
 ln -sfn /usr/share/plymouth/themes/devnode01/devnode01.plymouth /usr/share/plymouth/themes/default.plymouth
@@ -541,8 +549,8 @@ Product: DevNode01 OS - Arch Live
 Release: $RELEASE
 Base: Arch Linux x86_64 (ArchISO, systemd, pacman)
 Boot: UEFI systemd-boot; non-installable hybrid ISO/USB
-Desktop: Xorg + Openbox + Tint2 + Firefox kiosk with the DevNode01 WebGL shell
-Athena: bundled offline Llama 3.2 1B Instruct GGUF Q4_K_M via llama.cpp; local Go bridge
+Desktop: Xorg + Openbox + Firefox kiosk with DevNode01 WebGL shell and floating Dock Station
+Athena: bundled offline Llama 3.2 1B Instruct GGUF Q4_K_M via llama.cpp; local Go bridge; UI bridge starts independently of model readiness
 Software Store: local Python source-build interface; CMake, Meson, Cargo, Go; bubblewrap isolation
 Storage: ArchISO Live overlay; no installer or automatic internal-disk write
 Model SHA-256: $MODEL_SHA
