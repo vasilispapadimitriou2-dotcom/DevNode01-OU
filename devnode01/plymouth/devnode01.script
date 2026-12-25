@@ -1,0 +1,7 @@
+# Static full-screen DevNode01 branding; the loading label is rendered into splash.png.
+Window.SetBackgroundTopColor(0.01, 0.03, 0.08);
+Window.SetBackgroundBottomColor(0.01, 0.03, 0.08);
+image = Image("splash.png");
+scaled_image = image.Scale(Window.GetWidth(), Window.GetHeight());
+sprite = Sprite(scaled_image);
+sprite.SetPosition(0, 0, 0);
