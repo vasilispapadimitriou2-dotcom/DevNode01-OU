@@ -1,0 +1,51 @@
+name: DevNode01 Arch Live source validation
+
+on:
+  push:
+    branches:
+      - "devnode01/arch-live"
+    paths:
+      - "devnode01/**"
+      - ".github/workflows/arch-live-source-validation.yml"
+  pull_request:
+    paths:
+      - "devnode01/**"
+      - ".github/workflows/arch-live-source-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-validation:
+    name: Validate Athena, Software Store and Arch Live builder
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Install Go toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y golang-go
+      - name: Validate shell and Python syntax
+        run: |
+          bash -n devnode01/scripts/build-arch-live.sh
+          sh -n devnode01/desktop/root-init
+          sh -n devnode01/desktop/session.sh
+          python3 -m py_compile devnode01/software-center/server.py devnode01/software-center/test_server.py
+      - name: Run Athena Go tests
+        run: |
+          (cd devnode01/athena && go test ./...)
+          (cd devnode01/athena-live && go test ./...)
+      - name: Run Software Store safety tests
+        env:
+          PYTHONPATH: devnode01/software-center
+        run: python3 -m unittest -v devnode01/software-center/test_server.py
+      - name: Verify Arch Live feature gates
+        run: |
+          grep -q "bootmodes=('uefi.systemd-boot')" devnode01/scripts/build-arch-live.sh
+          grep -q "llama-cpp" devnode01/scripts/build-arch-live.sh
+          grep -q "bubblewrap" devnode01/scripts/build-arch-live.sh
+          grep -q "DEVNODE01_DESKTOP_READY" devnode01/scripts/build-arch-live.sh
+          grep -q "DEVNODE01_SOFTWARE_STORE_READY" devnode01/scripts/build-arch-live.sh
+          grep -q "DEVNODE01_ATHENA_READY" devnode01/scripts/build-arch-live.sh
