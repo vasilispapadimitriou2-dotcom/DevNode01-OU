@@ -128,7 +128,7 @@ fi
 
 # Allow the desktop panel and background to finish painting before taking the image.
 sleep 5
-if ! python3 - "${MONITOR_SOCKET}" "${SCREENSHOT_PPM_PATH}" <<'PYSCREEN'
+if ! python3 - "\${MONITOR_SOCKET}" "\${SCREENSHOT_PPM_PATH}" <<'PYSCREEN'
 import os
 import socket
 import sys
@@ -136,7 +136,7 @@ import time
 
 monitor_path, ppm_path = sys.argv[1:3]
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-sock.settimeout(2)
+sock.settimeout(1)
 deadline = time.monotonic() + 15
 while True:
     try:
@@ -147,25 +147,36 @@ while True:
             raise SystemExit("QEMU monitor socket did not become available.")
         time.sleep(0.2)
 
-try:
-    try:
-        sock.recv(4096)  # Consume the HMP greeting/prompt.
-    except socket.timeout:
-        pass
-    # QEMU HMP screendump writes PPM; convert it to PNG using Pillow below.
-    sock.sendall(("screendump " + ppm_path + chr(10)).encode())
+def read_hmp_prompt(label, timeout_seconds):
     response = bytearray()
-    end = time.monotonic() + 15
+    end = time.monotonic() + timeout_seconds
     while time.monotonic() < end:
         try:
             chunk = sock.recv(4096)
-            if chunk:
-                response.extend(chunk)
-                if b"(qemu)" in response:
-                    break
         except socket.timeout:
-            if os.path.isfile(ppm_path) and os.path.getsize(ppm_path) > 1024:
-                break
+            continue
+        if not chunk:
+            raise SystemExit(
+                "QEMU monitor closed while waiting for " + label + "; response: "
+                + response.decode(errors="replace")
+            )
+        response.extend(chunk)
+        if b"(qemu)" in response:
+            return bytes(response)
+    raise SystemExit(
+        "Timed out waiting for QEMU monitor " + label + "; response: "
+        + response.decode(errors="replace")
+    )
+
+try:
+    # Wait for the complete initial HMP prompt before sending a command.
+    # A single recv() can return only the greeting and leave the initial
+    # prompt queued; treating that prompt as the command reply races screendump.
+    greeting = read_hmp_prompt("initial prompt", 15)
+    print("QEMU HMP ready:", greeting.decode(errors="replace").strip())
+    sock.sendall(("screendump " + ppm_path + chr(10)).encode())
+    response = read_hmp_prompt("screendump reply", 20)
+    print("QEMU screendump reply:", response.decode(errors="replace").strip())
     if b"Error" in response or b"failed" in response.lower():
         raise SystemExit(response.decode(errors="replace"))
 finally:
@@ -174,10 +185,9 @@ finally:
 deadline = time.monotonic() + 10
 while not os.path.isfile(ppm_path) or os.path.getsize(ppm_path) <= 1024:
     if time.monotonic() >= deadline:
-        detail = response.decode(errors="replace").strip() or "(monitor returned no text)"
-        raise SystemExit("QEMU did not produce the PPM desktop screenshot; monitor response: " + detail)
+        raise SystemExit("QEMU monitor acknowledged screendump but did not create the PPM desktop screenshot.")
     time.sleep(0.2)
-PYSCREEN
+PYSCREENPYSCREEN
 then
   echo "QEMU screenshot capture failed; serial and emulator diagnostics follow:" >&2
   cat "${LOG_PATH}" >&2 || true
