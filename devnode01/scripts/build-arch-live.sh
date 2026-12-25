@@ -26,7 +26,7 @@ for p in athena/main.go athena-live/main.go software-center/server.py ui/athena-
   [[ -s "$PROJECT_DIR/$p" ]] || fail "Missing DevNode01 source: $p"
 done
 
-HOST_PACKAGES=(archiso git go qemu-system-x86 edk2-ovmf python-pillow)
+HOST_PACKAGES=(archiso git go qemu-system-x86 edk2-ovmf python-pillow sudo)
 missing=()
 for p in "${HOST_PACKAGES[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (( ${#missing[@]} )); then
@@ -395,9 +395,9 @@ Model SHA-256: $MODEL_SHA
 INFO
 
 log "Build Arch-native UEFI Live ISO with mkarchiso"
-rm -rf "$WORK"; mkdir -p "$WORK"
+sudo rm -rf "$WORK"; mkdir -p "$WORK"
 sudo mkarchiso -v -w "$WORK" -o "$DIST" "$PROFILE"
-sudo chown -R "$(id -u):$(id -g)" "$DIST"
+sudo chown -R "$(id -u):$(id -g)" "$BUILD_ROOT" "$DIST"
 ISO="$(find "$DIST" -maxdepth 1 -type f -name "devnode01-$RELEASE-x86_64.iso" -print -quit)"
 [[ -n "$ISO" && -s "$ISO" ]] || fail "mkarchiso did not produce the ISO."
 IMG="$DIST/devnode01-arch-live-$RELEASE-x86_64.img"
