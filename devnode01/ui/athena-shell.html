@@ -80,8 +80,9 @@
         <div class="glass-card conversation-panel">
           <div class="conversation-heading"><div><span class="eyebrow">LOCAL SESSION</span><h2>Conversation</h2></div><button class="clear-button" id="clearTranscript">Clear view</button></div>
           <div class="transcript" id="transcript" aria-live="polite"><div class="empty-state"><span>✳</span><strong>Ready when you are.</strong><small>Your message is processed by the local model on this PC.</small></div></div>
-          <form class="text-compose" id="chatForm"><input id="chatInput" autocomplete="off" maxlength="16000" placeholder="Ask Athena anything…" aria-label="Message Athena"><button type="submit" id="sendChat">Send <span>↗</span></button></form>
-          <div class="conversation-foot">LOCAL INFERENCE · NO PROMPT UPLOAD · NO LOCAL COMMAND EXECUTION</div>
+          <form class="text-compose" id="chatForm"><button type="button" class="voice-button" id="voiceButton" aria-label="Start English voice input" title="Start English voice input">🎙</button><input id="chatInput" autocomplete="off" maxlength="16000" placeholder="Ask Athena anything…" aria-label="Message Athena"><button type="submit" id="sendChat">Send <span>↗</span></button></form>
+          <div class="voice-feedback" id="voiceFeedback" aria-live="polite">ENGLISH VOICE INPUT · OFFLINE · PRESS THE MICROPHONE TO SPEAK</div>
+          <div class="conversation-foot">LOCAL INFERENCE · VOICE TRANSCRIPTION STAYS ON THIS PC · NO SHELL EXECUTION</div>
         </div>
       </div>
     </section>
