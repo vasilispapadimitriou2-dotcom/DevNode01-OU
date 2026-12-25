@@ -76,6 +76,8 @@ base
 mkinitcpio
 mkinitcpio-archiso
 mkinitcpio-nfs-utils
+nbd
+pv
 syslinux
 linux
 linux-firmware
