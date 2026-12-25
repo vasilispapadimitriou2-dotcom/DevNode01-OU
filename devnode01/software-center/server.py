@@ -553,10 +553,19 @@ def transcribe_english_audio(audio: bytes) -> str:
             raise ValueError("Could not decode the microphone recording. Try again.")
         recognizer = KaldiRecognizer(_voice_model, 16000)
         pcm = decoded.stdout
+        segments = []
         for offset in range(0, len(pcm), 8000):
-            recognizer.AcceptWaveform(pcm[offset:offset + 8000])
-        result = json.loads(recognizer.FinalResult())
-        text = re.sub(r"\\s+", " ", str(result.get("text", ""))).strip()
+            chunk = pcm[offset:offset + 8000]
+            if recognizer.AcceptWaveform(chunk):
+                result = json.loads(recognizer.Result())
+                segment = str(result.get("text", "")).strip()
+                if segment:
+                    segments.append(segment)
+        final_result = json.loads(recognizer.FinalResult())
+        final_segment = str(final_result.get("text", "")).strip()
+        if final_segment:
+            segments.append(final_segment)
+        text = re.sub(r"\s+", " ", " ".join(segments)).strip()
         if not text:
             raise ValueError("No English speech was detected. Speak clearly and try again.")
         return text
