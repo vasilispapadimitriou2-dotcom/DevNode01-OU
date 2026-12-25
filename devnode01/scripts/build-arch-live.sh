@@ -16,6 +16,11 @@ SRC="$BUILD_ROOT/sources"
 MODEL="Llama-3.2-1B-Instruct-Q4_K_M.gguf"
 MODEL_SHA="6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
 MODEL_URL="https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/$MODEL"
+VOICE_MODEL="vosk-model-small-en-us-0.15"
+VOICE_MODEL_SHA="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+VOICE_MODEL_URL="https://alphacephei.com/vosk/models/$VOICE_MODEL.zip"
+VOICE_MODEL_ARCHIVE="$SRC/$VOICE_MODEL.zip"
+VOICE_MODEL_DIR="$SRC/$VOICE_MODEL"
 
 fail(){ echo "ERROR: $*" >&2; exit 1; }
 log(){ printf '\n[DevNode01 Arch] %s\n' "$*"; }
@@ -66,6 +71,36 @@ if [[ ! -s "$SRC/llama-license.txt" ]]; then
     https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/LICENSE
 fi
 [[ -s "$SRC/llama-license.txt" ]] || fail "Llama 3.2 license was not downloaded."
+
+log "Download and verify the offline English Vosk voice model"
+if [[ ! -s "$VOICE_MODEL_ARCHIVE" ]]; then
+  curl --fail --location --retry 3 --output "$VOICE_MODEL_ARCHIVE.part" "$VOICE_MODEL_URL"
+  mv "$VOICE_MODEL_ARCHIVE.part" "$VOICE_MODEL_ARCHIVE"
+fi
+echo "$VOICE_MODEL_SHA  $VOICE_MODEL_ARCHIVE" | sha256sum --check -
+if [[ ! -s "$VOICE_MODEL_DIR/am/final.mdl" ]]; then
+  rm -rf "$VOICE_MODEL_DIR"
+  python3 - "$VOICE_MODEL_ARCHIVE" "$SRC" "$VOICE_MODEL" <<'PYVOICE'
+import pathlib, sys, zipfile
+archive, destination, expected_root = sys.argv[1:]
+destination = pathlib.Path(destination).resolve()
+with zipfile.ZipFile(archive) as bundle:
+    members = bundle.namelist()
+    for name in members:
+        target = (destination / name).resolve()
+        if target != destination and destination not in target.parents:
+            raise SystemExit("Unsafe path in Vosk model archive: " + name)
+    bundle.extractall(destination)
+model = destination / expected_root
+if not (model / "am" / "final.mdl").is_file():
+    raise SystemExit("Vosk model archive does not contain the expected English acoustic model.")
+PYVOICE
+fi
+[[ -s "$VOICE_MODEL_DIR/am/final.mdl" ]] || fail "English Vosk model extraction failed."
+if [[ ! -s "$SRC/vosk-model-license.txt" ]]; then
+  curl --fail --location --retry 3 --output "$SRC/vosk-model-license.txt" https://www.apache.org/licenses/LICENSE-2.0.txt
+fi
+[[ -s "$SRC/vosk-model-license.txt" ]] || fail "Vosk model license was not downloaded."
 
 log "Create ArchISO profile from the official releng profile"
 rm -rf "$PROFILE"
@@ -132,6 +167,8 @@ xdg-utils
 xdg-user-dirs
 python
 python-pillow
+python-vosk
+ffmpeg
 git
 curl
 wget
@@ -191,8 +228,8 @@ done
 shopt -u nullglob
 
 A="$PROFILE/airootfs"
-mkdir -p "$A/usr/bin" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models" \
-  "$A/usr/share/licenses/devnode01" "$A/usr/share/licenses/llama3.2" "$A/usr/share/doc/devnode01" \
+mkdir -p "$A/usr/bin" "$A/usr/share/devnode01/ui" "$A/usr/share/devnode01/models" "$A/usr/share/devnode01/voice" \
+  "$A/usr/share/licenses/devnode01" "$A/usr/share/licenses/llama3.2" "$A/usr/share/licenses/vosk" "$A/usr/share/doc/devnode01" \
   "$A/usr/local/lib/devnode01/software-center" "$A/usr/local/bin" "$A/etc/devnode01" \
   "$A/etc/skel" "$A/etc/systemd/system/multi-user.target.wants" \
   "$A/etc/systemd/system/getty@tty1.service.d" "$A/usr/lib/tmpfiles.d" \
@@ -203,6 +240,14 @@ install -m 0755 "$SRC/athena" "$A/usr/bin/athena"
 install -m 0755 "$SRC/athena-live" "$A/usr/bin/athena-live"
 install -m 0644 "$SRC/$MODEL" "$A/usr/share/devnode01/models/$MODEL"
 install -m 0644 "$SRC/llama-license.txt" "$A/usr/share/licenses/llama3.2/LICENSE"
+cp -a "$VOICE_MODEL_DIR" "$A/usr/share/devnode01/voice/"
+install -m 0644 "$SRC/vosk-model-license.txt" "$A/usr/share/licenses/vosk/LICENSE-2.0.txt"
+cat > "$A/usr/share/licenses/vosk/MODEL-NOTICE.txt" <<VOSKNOTICE
+Vosk small English (US) speech recognition model: $VOICE_MODEL
+Upstream: https://alphacephei.com/vosk/models
+Model archive SHA-256: $VOICE_MODEL_SHA
+The upstream Vosk model list identifies this model as Apache-2.0.
+VOSKNOTICE
 install -m 0644 "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$A/usr/share/licenses/devnode01/THIRD_PARTY_NOTICES.md"
 install -m 0644 "$PROJECT_DIR/PUBLIC-NOTICE.md" "$A/usr/share/licenses/devnode01/PUBLIC-NOTICE.md"
 install -m 0644 "$PROJECT_DIR/ui/athena-shell.html" "$A/usr/share/devnode01/ui/athena-shell.html"
@@ -431,6 +476,9 @@ Athena: bundled offline Llama 3.2 1B Instruct GGUF Q4_K_M via llama.cpp; local G
 Software Store: local Python source-build interface; CMake, Meson, Cargo, Go; bubblewrap isolation
 Storage: ArchISO Live overlay; no installer or automatic internal-disk write
 Model SHA-256: $MODEL_SHA
+Voice input: Vosk offline English (US) speech-to-text; maximum recording length 20 seconds
+Voice model: $VOICE_MODEL
+Voice model SHA-256: $VOICE_MODEL_SHA
 INFO
 
 log "Build Arch-native UEFI Live ISO with mkarchiso"
