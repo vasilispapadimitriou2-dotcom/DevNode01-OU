@@ -7,7 +7,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$PROJECT_DIR/.." && pwd)"
-RELEASE="0.1.0-alpha.2-arch"
+RELEASE="0.2.0-alpha.1-arch"
 BUILD_ROOT="${BUILD_ROOT:-$REPO_ROOT/.build-arch-live}"
 PROFILE="$BUILD_ROOT/profile"
 WORK="$BUILD_ROOT/work"
@@ -32,7 +32,7 @@ for p in athena/athena.go athena/go.mod athena-live/main.go athena-live/go.mod s
   [[ -s "$PROJECT_DIR/$p" ]] || fail "Missing DevNode01 source: $p"
 done
 
-HOST_PACKAGES=(archiso git go qemu-system-x86 edk2-ovmf python-pillow sudo)
+HOST_PACKAGES=(archiso git go qemu-system-x86 edk2-ovmf python-pillow sudo curl)
 missing=()
 for p in "${HOST_PACKAGES[@]}"; do pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (( ${#missing[@]} )); then
