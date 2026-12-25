@@ -27,6 +27,7 @@ need(){ command -v "$1" >/dev/null 2>&1 || fail "Missing command: $1"; }
 [[ "$(uname -m)" == x86_64 ]] || fail "Build host must be x86_64."
 [[ $EUID -ne 0 ]] || fail "Run as a normal user; sudo is used only for privileged operations."
 for c in pacman sudo git mkarchiso pacstrap arch-chroot mksquashfs sha256sum python3; do need "$c"; done
+python3 -c "from PIL import Image" >/dev/null 2>&1 || fail "Install python-pillow on the build host."
 [[ -d /usr/share/archiso/configs/releng ]] || fail "Install archiso."
 [[ -s "$PKG_FILE" ]] || fail "Missing package manifest."
 [[ -s "$CALAMARES_DIR/settings.conf" ]] || fail "Missing Calamares settings.conf."
@@ -65,6 +66,15 @@ sudo mkdir -p "$TARGET_ROOT"
 sudo pacstrap -K -c "$TARGET_ROOT" "\${INSTALL_PKGS[@]}"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/backgrounds/devnode01/devnode01-wallpaper.webp"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
+sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
+sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.script" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.script"
+sudo python3 - "$BRANDING" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/splash.png" <<'PYIMAGE'
+from PIL import Image, ImageOps
+import sys
+with Image.open(sys.argv[1]) as im:
+    ImageOps.fit(im.convert("RGBA"), (1920,1080)).save(sys.argv[2], "PNG", optimize=True)
+PYIMAGE
+sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
 sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
   printf "LANG=en_US.UTF-8\n" > /etc/locale.conf
   sed -i "s/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/" /etc/locale.gen
@@ -75,9 +85,18 @@ sudo arch-chroot "$TARGET_ROOT" /bin/bash -euc '
   systemctl enable NetworkManager.service lightdm.service bluetooth.service
   install -d /etc/lightdm/lightdm.conf.d
   printf "[Seat:*]\ngreeter-session=lightdm-gtk-greeter\nuser-session=icewm\n" > /etc/lightdm/lightdm.conf.d/50-devnode01.conf
-  install -d /etc/skel/Desktop
+  install -d /etc/skel/Desktop /etc/plymouth /usr/share/plymouth/themes/devnode01
   printf "#!/bin/sh\nfeh --bg-fill /usr/share/backgrounds/devnode01/devnode01-wallpaper.webp 2>/dev/null || true\n" > /etc/skel/.xprofile
   chmod 0644 /etc/skel/.xprofile
+  cat > /etc/plymouth/plymouthd.conf <<EOF
+[Daemon]
+Theme=devnode01
+ShowDelay=0
+EOF
+  if grep -q "^HOOKS=" /etc/mkinitcpio.conf; then
+    sed -i -E '/^HOOKS=/ { s/(^|[[:space:]])plymouth([[:space:]]|$)/ /g; s/[[:space:]]filesystems([[:space:]]|$)/ plymouth filesystems/; }' /etc/mkinitcpio.conf
+    mkinitcpio -P
+  fi
   if grep -q "^HOOKS=" /etc/mkinitcpio.conf; then mkinitcpio -P; fi
   passwd -l root >/dev/null 2>&1 || true
 '
@@ -116,6 +135,16 @@ sudo mksquashfs "$TARGET_ROOT" "$A/opt/devnode01/target-root.sfs" -noappend -com
 cp -a "$CALAMARES_DIR/." "$A/etc/calamares/"
 install -m 0644 "$BRANDING" "$A/usr/share/backgrounds/devnode01/devnode01-wallpaper.webp"
 install -m 0644 "$BRANDING" "$A/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
+install -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$A/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
+install -m 0644 "$PROJECT_DIR/plymouth/devnode01.script" "$A/usr/share/plymouth/themes/devnode01/devnode01.script"
+python3 - "$BRANDING" "$A/usr/share/plymouth/themes/devnode01/splash.png" <<'PYIMAGE'
+from PIL import Image, ImageOps
+import sys
+with Image.open(sys.argv[1]) as im:
+    ImageOps.fit(im.convert("RGBA"), (1920,1080)).save(sys.argv[2], "PNG", optimize=True)
+PYIMAGE
+mkdir -p "$A/etc/plymouth"
+printf "[Daemon]\nTheme=devnode01\nShowDelay=0\n" > "$A/etc/plymouth/plymouthd.conf"
 cp -a "$CALAMARES_DIR/branding/devnode01" "$A/etc/calamares/branding/"
 
 cat > "$A/etc/skel/.xprofile" <<'XPROFILE'
