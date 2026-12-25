@@ -148,11 +148,12 @@ fields={
 for pattern,value in fields.items():
     s,n=re.subn(pattern,value,s,count=1,flags=re.M)
     if n != 1: raise SystemExit("Unable to set profile field "+pattern)
-# Replace the bootmodes assignment regardless of where ArchISO declares arch.
-s,n=re.subn(r"^bootmodes\\s*=.*?(?=^[A-Za-z_][A-Za-z0-9_]*\\s*=|\\Z)",
-            "bootmodes=('uefi-x64.systemd-boot.esp' 'uefi-x64.systemd-boot.eltorito')\\n",
+# ArchISO releng currently defines bootmodes as a multiline Bash array.
+# Keep the upstream UEFI systemd-boot mode; do not assume an "arch=" sentinel.
+s,n=re.subn(r"^bootmodes\s*=.*?(?=^[A-Za-z_][A-Za-z0-9_]*\s*=|\Z)",
+            "bootmodes=('uefi.systemd-boot')\n",
             s,count=1,flags=re.M|re.S)
-if n != 1: raise SystemExit("Unable to find the ArchISO bootmodes assignment in profiledef.sh")
+if n != 1: raise SystemExit("ArchISO profiledef.sh has no bootmodes array; inspect the installed archiso releng profile")
 p.write_text(s)
 PY
 
