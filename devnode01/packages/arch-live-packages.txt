@@ -32,6 +32,7 @@ python-pillow
 zstd
 squashfs-tools
 alci-calamares
+alci-calamares-config
 grub
 efibootmgr
 os-prober
