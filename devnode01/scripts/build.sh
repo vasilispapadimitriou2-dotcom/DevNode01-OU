@@ -19,6 +19,7 @@ CALAMARES_DIR="$PROJECT_DIR/calamares"
 BRANDING="$REPO_ROOT/assets/devnode01-logo.webp"
 UPSTREAM_URL="https://github.com/arch-linux-calamares-installer/alci-iso"
 UPSTREAM_REF="${ALCI_REF:-master}"
+PACMAN_CONF="$BUILD_ROOT/pacman.conf"
 
 fail(){ echo "ERROR: $*" >&2; exit 1; }
 log(){ printf '\n[DevNode01] %s\n' "$*"; }
@@ -43,10 +44,17 @@ mapfile -t LIVE_PKGS < <(grep -Ev '^[[:space:]]*(#|$)' "$PKG_FILE" | sed 's/[[:s
 (("${#LIVE_PKGS[@]}")) || fail "Empty package manifest."
 INSTALL_PKGS=()
 for p in "${LIVE_PKGS[@]}"; do
-  case "$p" in archiso|mkinitcpio-archiso|calamares|squashfs-tools|gparted) ;; *) INSTALL_PKGS+=("$p");; esac
+  case "$p" in archiso|mkinitcpio-archiso|alci-calamares|squashfs-tools|gparted) ;; *) INSTALL_PKGS+=("$p");; esac
 done
 
 mkdir -p "$BUILD_ROOT" "$DIST"
+cp /etc/pacman.conf "$PACMAN_CONF"
+cat >> "$PACMAN_CONF" <<'ALCIREPO'
+
+[alci_repo]
+SigLevel = Optional TrustedOnly
+Server = https://arch-linux-calamares-installer.github.io/$repo/$arch
+ALCIREPO
 log "Fetch and pin ALCI upstream reference"
 if [[ ! -d "$BUILD_ROOT/alci-iso/.git" ]]; then
   git clone --filter=blob:none --no-checkout "$UPSTREAM_URL" "$BUILD_ROOT/alci-iso"
@@ -57,13 +65,13 @@ git -C "$BUILD_ROOT/alci-iso" checkout --detach "$ALCI_COMMIT"
 [[ -s "$BUILD_ROOT/alci-iso/README.md" ]] || fail "ALCI checkout incomplete."
 
 log "Validate package names against enabled Arch repositories"
-sudo pacman -Syu --needed
-for p in "${LIVE_PKGS[@]}"; do pacman -Si "$p" >/dev/null 2>&1 || fail "Package '$p' is unavailable; fix the package manifest."; done
+sudo pacman -Syu --needed --config "$PACMAN_CONF"
+for p in "${LIVE_PKGS[@]}"; do pacman --config "$PACMAN_CONF" -Si "$p" >/dev/null 2>&1 || fail "Package '$p' is unavailable from Arch/ALCI repositories; fix the package manifest."; done
 
 log "Create clean installable Arch root using pacstrap"
 sudo rm -rf "$TARGET_ROOT"
 sudo mkdir -p "$TARGET_ROOT"
-sudo pacstrap -K -c "$TARGET_ROOT" "${INSTALL_PKGS[@]}"
+sudo pacstrap -C "$PACMAN_CONF" -K -c "$TARGET_ROOT" "${INSTALL_PKGS[@]}"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/backgrounds/devnode01/devnode01-wallpaper.webp"
 sudo install -D -m 0644 "$BRANDING" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01-boot-branding.webp"
 sudo install -D -m 0644 "$PROJECT_DIR/plymouth/devnode01.plymouth" "$TARGET_ROOT/usr/share/plymouth/themes/devnode01/devnode01.plymouth"
@@ -116,6 +124,12 @@ log "Prepare ArchISO profile"
 sudo rm -rf "$PROFILE"
 mkdir -p "$PROFILE"
 cp -a /usr/share/archiso/configs/releng/. "$PROFILE/"
+cat >> "$PROFILE/pacman.conf" <<'ALCIPROFILE'
+
+[alci_repo]
+SigLevel = Optional TrustedOnly
+Server = https://arch-linux-calamares-installer.github.io/$repo/$arch
+ALCIPROFILE
 # Enable Plymouth in the ArchISO initramfs and show the same logo as the desktop wallpaper.
 LIVE_MKINITCPIO="$PROFILE/airootfs/etc/mkinitcpio.conf"
 if [[ -s "$LIVE_MKINITCPIO" ]]; then
