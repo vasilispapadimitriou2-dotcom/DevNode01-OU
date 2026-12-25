@@ -437,6 +437,32 @@ passwd --lock devnode >/dev/null 2>&1 || true
 install -d -o devnode -g devnode -m 0700 /home/devnode/.local/share/applications
 cp -f /etc/skel/.bash_profile /home/devnode/.bash_profile
 cp -f /etc/skel/.xinitrc /home/devnode/.xinitrc
+
+# Install a global Openbox shortcut; it remains available while Firefox runs in kiosk mode.
+install -d -o devnode -g devnode -m 0700 /home/devnode/.config/openbox
+python3 - <<'PYOPENBOX'
+import pathlib
+import xml.etree.ElementTree as ET
+
+source = pathlib.Path("/etc/xdg/openbox/rc.xml")
+target = pathlib.Path("/home/devnode/.config/openbox/rc.xml")
+if not source.is_file():
+    raise SystemExit("Openbox default rc.xml is missing; cannot configure the terminal shortcut.")
+tree = ET.parse(source)
+root = tree.getroot()
+keyboard = root.find("keyboard")
+if keyboard is None:
+    raise SystemExit("Openbox rc.xml has no keyboard section.")
+for binding in list(keyboard.findall("keybind")):
+    if binding.get("key", "").lower() == "c-a-t":
+        keyboard.remove(binding)
+binding = ET.SubElement(keyboard, "keybind", {"key": "C-A-t"})
+action = ET.SubElement(binding, "action", {"name": "Execute"})
+ET.SubElement(action, "command").text = "xterm"
+ET.indent(tree, space="  ")
+tree.write(target, encoding="UTF-8", xml_declaration=True)
+PYOPENBOX
+chown -R devnode:devnode /home/devnode/.config
 chown -R devnode:devnode /home/devnode
 chmod 0700 /home/devnode
 mkdir -p /etc/systemd/system/multi-user.target.wants /etc/systemd/system/getty.target.wants
